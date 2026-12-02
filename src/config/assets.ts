@@ -11,6 +11,7 @@
  * probar el cambio sin migrar nada.
  */
 
+import { VERSION_AUDIO } from "./audios-rehechos";
 import { LECCIONES_VOZ_ALEXANDRA } from "./narracion-alexandra";
 
 const BASE = (process.env.NEXT_PUBLIC_ASSETS_URL ?? "").replace(/\/+$/, "");
@@ -26,7 +27,10 @@ export function tieneVozAlexandra(n: string): boolean {
 /** Audio narrado de una lección. `n` con ceros: "001". */
 export function audioLeccion(n: string): string {
   if (!BASE) return `/audio/lecciones/${n}.mp3`;
-  return tieneVozAlexandra(n) ? `${BASE}/audio/v2/${n}.mp3` : `${BASE}/audio/${n}.mp3`;
+  if (!tieneVozAlexandra(n)) return `${BASE}/audio/${n}.mp3`;
+  // Rehecho después de publicado: con su versión, para saltarse la caché del celular.
+  const v = VERSION_AUDIO[Number(n)];
+  return `${BASE}/audio/v2/${n}.mp3${v ? `?v=${v}` : ""}`;
 }
 
 /** Imagen de una lección. `n` con ceros: "001". */

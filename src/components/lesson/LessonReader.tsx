@@ -60,7 +60,11 @@ function mmss(seg: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-/** Botón redondo de «10 segundos atrás» o «10 segundos adelante». */
+/**
+ * Botón de «10 s atrás» o «10 s adelante», con la flecha que gira y el texto a
+ * la vista (Sebastián, 2-dic-2026: «un botoncito al lado de la barra que diga
+ * 10 segundos más, 10 segundos atrás, como en YouTube, pero más bonito»).
+ */
 function BotonSalto({
   segundos,
   onSaltar,
@@ -71,23 +75,94 @@ function BotonSalto({
   activo: boolean;
 }) {
   const atras = segundos < 0;
+  const flecha = useRef<SVGSVGElement>(null);
+  function tocar() {
+    onSaltar(segundos);
+    // La flecha da un giro corto en su sentido: se nota que el toque «entró».
+    const f = flecha.current;
+    // Sin giro si la persona pidió poco movimiento (en el celular o en los Ajustes del curso).
+    const quieto =
+      typeof window !== "undefined" &&
+      (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
+        document.documentElement.dataset.movimiento === "poco");
+    if (f && !quieto && typeof f.animate === "function") {
+      // La de adelante es la misma flecha en espejo: el espejo va en cada paso
+      // (si no, la animación lo quitaría) y con él el giro sale hacia la derecha.
+      const espejo = atras ? "" : "scaleX(-1) ";
+      f.animate([{ transform: `${espejo}rotate(0deg)` }, { transform: `${espejo}rotate(-50deg)` }, { transform: `${espejo}rotate(0deg)` }], {
+        duration: 380,
+        easing: "cubic-bezier(.3,.7,.4,1)",
+      });
+    }
+  }
   return (
     <button
-      onClick={() => onSaltar(segundos)}
+      type="button"
+      onClick={tocar}
       disabled={!activo}
       aria-label={atras ? `Atrasar ${-segundos} segundos` : `Adelantar ${segundos} segundos`}
-      className="relative grid h-11 w-11 place-items-center rounded-full text-fg/80 shadow-[inset_0_0_0_1px_rgb(255_255_255_/_0.14)] transition hover:text-fg active:scale-95 disabled:opacity-40"
+      title={atras ? `${-segundos} segundos atrás` : `${segundos} segundos adelante`}
+      className={`flex h-11 flex-none items-center gap-1.5 rounded-full border border-fg/15 bg-fg/[0.06] text-[0.95rem] font-semibold tabular-nums text-fg transition hover:bg-fg/10 active:scale-95 disabled:opacity-40 ${
+        atras ? "pl-2.5 pr-3.5" : "flex-row-reverse pl-3.5 pr-2.5"
+      }`}
     >
-      <svg viewBox="0 0 24 24" className={`h-7 w-7 fill-none stroke-current ${atras ? "" : "-scale-x-100"}`} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        ref={flecha}
+        viewBox="0 0 24 24"
+        className={`h-[1.35rem] w-[1.35rem] fill-none stroke-current ${atras ? "" : "-scale-x-100"}`}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
         <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
         <path d="M4 3.8v3.6h3.6" />
       </svg>
-      <span className="absolute text-[0.62rem] font-semibold tabular-nums" aria-hidden>
-        {Math.abs(segundos)}
-      </span>
+      <span aria-hidden>{Math.abs(segundos)} s</span>
     </button>
   );
 }
+
+/** Un arrastre del puntico en curso (ver `alTocarBarra`). */
+type Gesto = {
+  /** El dedo que lo empezó: los demás dedos no lo interrumpen. */
+  dedo: number;
+  /**
+   * Qué es el gesto. «pendiente»: recién tocó, todavía no se sabe. «audio»: el
+   * dedo fue de lado, mueve el puntico. «pagina»: el dedo fue hacia arriba o
+   * abajo, quería desplazar la página (y la desplazamos nosotros, ver abajo).
+   */
+  modo: "pendiente" | "audio" | "pagina";
+  /** Segundo, con decimales, al que apunta ahora. */
+  valor: number;
+  /** Dónde estaba el audio al tocar (si se agarró el puntico). */
+  inicio: number;
+  /** Lo que muestra la burbuja: adonde va el audio al soltar. */
+  mostrado: number;
+  inicioX: number;
+  inicioY: number;
+  ultimoX: number;
+  ultimoY: number;
+  /** Dónde estaba la página al tocar (para desplazarla en el modo «pagina»). */
+  scrollInicio: number;
+  /** Distancia del dedo al puntico: agarrarlo no lo hace saltar. */
+  desfase: number;
+  /** Se agarró el puntico mismo (y no otro punto de la barra). */
+  enPuntico: boolean;
+  /** El segundo que se muestra ya cambió: al soltar hay que saltar. */
+  cambio: boolean;
+  /** El dedo está lejos de la barra: el puntico va despacio. */
+  fino: boolean;
+};
+
+/** Tocar a esta distancia (px) del centro del puntico lo agarra sin hacerlo saltar (el puntico mide 16). */
+const AGARRE = 14;
+/** Movido más que esto (px), ya se sabe si el dedo va de lado o hacia arriba/abajo. */
+const DECIDIR = 10;
+/** Si el dedo se aleja más que esto (px) de la barra, el puntico va despacio… */
+const LEJOS = 48;
+/** …a esta fracción del recorrido del dedo (5 veces más despacio). */
+const DESPACIO = 0.2;
 
 /**
  * Reproductor del audio narrado (MP3 de alta calidad), a la vista y de vidrio:
@@ -116,11 +191,19 @@ function FilePlayer({
   const [sonando, setSonando] = useState(false);
   const [actual, setActual] = useState(0);
   const [duracion, setDuracion] = useState(0);
-  // Segundo al que apunta el dedo MIENTRAS arrastra el puntico (null si no arrastra).
+  // Segundo exacto que muestra la burbuja MIENTRAS se arrastra (null si no se arrastra).
   const [arrastre, setArrastre] = useState<number | null>(null);
+  // ¿El dedo se alejó de la barra (el puntico va despacio)?
+  const [fino, setFino] = useState(false);
+  // ¿El dedo ya fue de lado (el gesto es para el audio)? Desde ahí se puede bajar para ir despacio.
+  const [deLado, setDeLado] = useState(false);
+  // Lo que saltaron los botones (o el teclado) en los toques seguidos: «+20 s».
+  const [salto, setSalto] = useState<number | null>(null);
+  const finSalto = useRef<ReturnType<typeof setTimeout> | null>(null);
   const barra = useRef<HTMLDivElement>(null);
-  // El dedo que empezó el arrastre: los demás dedos no lo interrumpen.
-  const dedo = useRef<number | null>(null);
+  // El arrastre en curso. En una ref, no en el estado: así al soltar se lee el
+  // último valor que vio la persona, sin esperar a que React vuelva a pintar.
+  const gesto = useRef<Gesto | null>(null);
   const urlMusica = musicaIncluida ? "" : musicaDeFondo();
 
   function setSpeed(v: number) {
@@ -206,6 +289,7 @@ function FilePlayer({
    */
   useEffect(() => {
     return () => {
+      if (finSalto.current) clearTimeout(finSalto.current);
       if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
       try {
         navigator.mediaSession.metadata = null;
@@ -238,12 +322,48 @@ function FilePlayer({
    *     botones de 10 segundos atrás y adelante.
    * Mientras se arrastra solo se mueve el puntico; el audio salta al soltar
    * (saltar a cada milímetro pediría el audio al servidor muchas veces).
+   *
+   * AL SEGUNDO EXACTO (Sebastián, 2-dic-2026: «si quiero un minuto exacto no
+   * puedo arrastrarlo al segundo exacto, como que se adelanta o se atrasa»).
+   * Pasaba por cuatro cosas, y cada una tiene su arreglo:
+   *  1. El dedo tapaba el puntico y el tiempo (que está debajo de la barra): no
+   *     se veía a dónde iba. Ahora, mientras se arrastra, sale ENCIMA una
+   *     burbuja grande con el minuto y el segundo.
+   *  2. Al poner el dedo sobre el puntico, este saltaba al centro del dedo: unos
+   *     segundos de más o de menos sin haberlo movido. Ahora, si el dedo cae
+   *     sobre el puntico, lo agarra donde está (tocar otro punto de la barra sí
+   *     lleva el audio allá, como en YouTube).
+   *  3. Al levantar el dedo, este se «rueda» un poco y el salto caía unos
+   *     segundos al lado de lo que se veía. Ahora el audio va justo al segundo
+   *     que mostraba la burbuja (sin decimales).
+   *  4. En la barra de un celular cada milímetro son varios segundos. Si el dedo
+   *     baja (o sube) mientras arrastra, alejándose de la barra, el puntico va 5
+   *     veces más despacio: así se llega a cualquier segundo. La burbuja lo dice.
+   *
+   * LA BARRA NO LE DEJA EL GESTO AL NAVEGADOR (`touch-action: none`). Con
+   * «pan-y» el celular desplazaba la página si el dedo iba hacia arriba o abajo;
+   * pero Safari del iPhone (desde iOS 15) también la desplaza si el dedo, después
+   * de ir de lado, se desvía hacia abajo, y eso cortaba el arrastre y el modo
+   * despacio (fallo 232545 de WebKit; lo encontró Codex en la auditoría). Ahora
+   * lo decidimos aquí: en los primeros 10 px, si el dedo va de lado, el gesto es
+   * para el audio; si va hacia arriba o abajo, era para desplazar la página, y la
+   * desplazamos a mano (sin tocar el audio).
    */
   function segundosEn(clientX: number): number | null {
     const el = barra.current;
     if (!el || !duracion) return null;
     const r = el.getBoundingClientRect();
+    if (!r.width) return null;
     return Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * duracion;
+  }
+
+  /**
+   * El segundo entero que se muestra y al que se salta. El último segundo es el
+   * final de verdad (471,17 s en la lección 190, no 471).
+   */
+  function redondo(segundos: number): number {
+    const s = Math.max(0, Math.round(segundos));
+    return s >= Math.floor(duracion) ? duracion : s;
   }
 
   function ir(segundos: number) {
@@ -254,37 +374,127 @@ function FilePlayer({
     setActual(s);
   }
 
+  /** Botones de 10 s y teclado. Los toques seguidos se suman en el aviso: «+20 s». */
   function saltar(delta: number) {
     const a = ref.current;
-    if (a) ir(a.currentTime + delta);
+    if (!a || !duracion) return;
+    const antes = a.currentTime;
+    const despues = Math.min(Math.max(0, antes + delta), duracion);
+    ir(despues);
+    const real = Math.round(despues - antes);
+    // Ya en el final (o en el principio) no se movió: el aviso de antes se queda.
+    setSalto((previo) =>
+      real === 0 ? previo : previo !== null && Math.sign(previo) === Math.sign(real) ? previo + real : real,
+    );
+    if (finSalto.current) clearTimeout(finSalto.current);
+    finSalto.current = setTimeout(() => setSalto(null), 1100);
   }
 
   function alTocarBarra(e: React.PointerEvent<HTMLDivElement>) {
-    if (dedo.current !== null) return; // ya hay un dedo arrastrando
-    const s = segundosEn(e.clientX);
-    if (s === null) return;
+    if (gesto.current) return; // ya hay un dedo arrastrando
+    const el = barra.current;
+    if (!el || !duracion) return;
+    const r = el.getBoundingClientRect();
+    if (!r.width) return;
+    const xPuntico = r.left + (mostrado / duracion) * r.width;
+    const enPuntico = Math.abs(e.clientX - xPuntico) <= AGARRE;
+    const valor = enPuntico ? mostrado : (segundosEn(e.clientX) ?? mostrado);
+    // Agarrado el puntico, la burbuja muestra dónde va el audio, tal cual; tocado
+    // otro punto, el segundo de ese punto.
+    const mostrar = enPuntico ? mostrado : redondo(valor);
     try {
       e.currentTarget.setPointerCapture(e.pointerId); // el dedo queda «enganchado» a la barra
     } catch {
       // Sin enganche no se puede seguir el dedo con seguridad (si se suelta por
       // fuera, el arrastre quedaría activo): se toma como un toque y listo.
-      ir(s);
+      if (!enPuntico) ir(mostrar);
       return;
     }
-    dedo.current = e.pointerId;
-    setArrastre(s);
+    gesto.current = {
+      dedo: e.pointerId,
+      // Con el mouse no hay página que desplazar con el gesto: es para el audio.
+      modo: e.pointerType === "mouse" ? "audio" : "pendiente",
+      valor,
+      inicio: mostrado,
+      mostrado: mostrar,
+      inicioX: e.clientX,
+      inicioY: e.clientY,
+      ultimoX: e.clientX,
+      ultimoY: e.clientY,
+      scrollInicio: window.scrollY,
+      desfase: enPuntico ? xPuntico - e.clientX : 0,
+      enPuntico,
+      cambio: false,
+      fino: false,
+    };
+    setFino(false);
+    setDeLado(false);
+    setArrastre(mostrar);
   }
 
   function alMoverDedo(e: React.PointerEvent<HTMLDivElement>) {
-    if (e.pointerId !== dedo.current) return;
-    const s = segundosEn(e.clientX);
-    if (s !== null) setArrastre(s);
+    const g = gesto.current;
+    if (!g || e.pointerId !== g.dedo) return;
+    if (g.modo === "pendiente") {
+      const dx = Math.abs(e.clientX - g.inicioX);
+      const dy = Math.abs(e.clientY - g.inicioY);
+      if (dy > DECIDIR && dy > dx) {
+        // Quería desplazar la página: el puntico vuelve con el audio y la
+        // página sigue al dedo hasta que lo levante.
+        g.modo = "pagina";
+        setArrastre(null);
+        setFino(false);
+      } else if (dx > DECIDIR) {
+        g.modo = "audio";
+        setDeLado(true); // ya se puede bajar el dedo para ir despacio
+      }
+    }
+    if (g.modo === "pagina") {
+      // La página recorre lo mismo que el dedo desde que tocó (también los primeros
+      // px, mientras no se sabía hacia dónde iba). Con la distancia TOTAL, no
+      // sumando pasitos: cada pasito se redondeaba y el error se acumulaba. Y
+      // «instant»: la página tiene desplazamiento suave (globals.css) y cada
+      // movimiento interrumpiría el anterior (los dos los encontró Codex).
+      window.scrollTo({ top: g.scrollInicio + (g.inicioY - e.clientY), behavior: "instant" });
+      g.ultimoX = e.clientX;
+      g.ultimoY = e.clientY;
+      return;
+    }
+    const el = barra.current;
+    if (!el || !duracion) return;
+    const r = el.getBoundingClientRect();
+    if (!r.width) return;
+    // Despacio solo cuando ya se sabe que el gesto es para el audio.
+    const lejos = g.modo === "audio" && Math.abs(e.clientY - (r.top + r.height / 2)) > LEJOS;
+    if (lejos) {
+      // Despacio: el puntico avanza una fracción de lo que se mueve el dedo.
+      const paso = ((e.clientX - g.ultimoX) / r.width) * duracion * DESPACIO;
+      g.valor = Math.min(duracion, Math.max(0, g.valor + paso));
+    } else {
+      // Normal: el puntico va bajo el dedo. Al volver de «despacio» se recalcula
+      // la distancia dedo-puntico para que no pegue un salto.
+      if (g.fino) g.desfase = r.left + (g.valor / duracion) * r.width - e.clientX;
+      g.valor = segundosEn(e.clientX + g.desfase) ?? g.valor;
+    }
+    g.fino = lejos;
+    g.ultimoX = e.clientX;
+    g.ultimoY = e.clientY;
+    const s = redondo(g.valor);
+    // Agarrado el puntico, la burbuja no cambia hasta que cambie el segundo.
+    if (g.enPuntico && !g.cambio && s !== redondo(g.inicio)) g.cambio = true;
+    g.mostrado = g.enPuntico && !g.cambio ? g.inicio : s;
+    setFino(lejos);
+    setArrastre(g.mostrado);
   }
 
   function alSoltar(e: React.PointerEvent<HTMLDivElement>) {
-    if (e.pointerId !== dedo.current) return;
-    const s = segundosEn(e.clientX) ?? arrastre;
-    if (s !== null) ir(s);
+    const g = gesto.current;
+    if (!g || e.pointerId !== g.dedo) return;
+    // Exactamente a lo que mostraba la burbuja (no a donde quedó el dedo al
+    // levantarse), sin pasarse del final aunque la duración haya cambiado
+    // mientras tanto. Agarrado el puntico sin cambiar de segundo, el audio sigue
+    // donde iba. Si el gesto era para desplazar la página, el audio no se toca.
+    if (g.modo !== "pagina" && (!g.enPuntico || g.cambio)) ir(Math.min(g.mostrado, duracion));
     soltarArrastre();
   }
 
@@ -295,8 +505,14 @@ function FilePlayer({
    * pegado en un lugar distinto al del audio (lo encontró Codex en la auditoría).
    */
   function soltarArrastre() {
-    dedo.current = null;
+    gesto.current = null;
     setArrastre(null);
+    setFino(false);
+    setDeLado(false);
+  }
+
+  function seAcaboElGesto(e: React.PointerEvent<HTMLDivElement>) {
+    if (gesto.current && e.pointerId === gesto.current.dedo) soltarArrastre();
   }
 
   /** Teclado, como un control deslizante normal: flechas, Inicio, Fin y página. */
@@ -337,6 +553,18 @@ function FilePlayer({
   // Siempre dentro de la duración (si la duración deja de ser válida, 0).
   const mostrado = Math.min(Math.max(0, arrastre ?? actual), duracion);
   const pct = duracion ? Math.min(100, (mostrado / duracion) * 100) : 0;
+  const arrastrando = arrastre !== null;
+  // La burbuja sale solo mientras se arrastra (encima del dedo). El aviso de los
+  // botones de 10 s va debajo de la barra: encima taparía el botón que se toca.
+  const burbuja = duracion > 0 && arrastrando;
+  const pieBurbuja =
+    arrastrando && mostrado >= duracion
+      ? "Final del audio"
+      : fino
+        ? "Despacio, segundo a segundo"
+        : deLado
+          ? "Baja el dedo para ir despacio"
+          : "";
 
   return (
     <div className="tarjeta !rounded-[1.6rem] p-4 sm:p-5">
@@ -376,7 +604,7 @@ function FilePlayer({
       </audio>
 
       {/* 10 s atrás · escuchar/pausar · 10 s adelante */}
-      <div className="flex items-center justify-center gap-6">
+      <div className="flex items-center justify-center gap-4 sm:gap-6">
         <BotonSalto segundos={-10} onSaltar={saltar} activo={duracion > 0} />
         <button
           onClick={alternar}
@@ -391,9 +619,9 @@ function FilePlayer({
       </div>
 
       {/* La barra: se toca o se arrastra el puntico. La zona de toque es alta
-          (44 px) aunque la línea se vea delgada, para el dedo. «pan-y»: si el dedo
-          va hacia arriba o abajo, la página se desplaza como siempre; si va de lado,
-          mueve el audio. */}
+          (44 px) aunque la línea se vea delgada, para el dedo. «none»: el gesto lo
+          decide alMoverDedo (de lado mueve el audio; hacia arriba o abajo desplaza
+          la página). Ver el comentario de `segundosEn`. */}
       <div className="mt-3">
         <div
           ref={barra}
@@ -407,26 +635,70 @@ function FilePlayer({
           onPointerDown={alTocarBarra}
           onPointerMove={alMoverDedo}
           onPointerUp={alSoltar}
-          onPointerCancel={(e) => e.pointerId === dedo.current && soltarArrastre()}
-          onLostPointerCapture={(e) => e.pointerId === dedo.current && soltarArrastre()}
+          onPointerCancel={seAcaboElGesto}
+          onLostPointerCapture={seAcaboElGesto}
           onKeyDown={teclas}
-          style={{ touchAction: "pan-y" }}
+          style={{ touchAction: "none" }}
           className="relative h-11 cursor-pointer select-none"
         >
-          <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-fg/10" />
+          {/* La burbuja con el tiempo exacto, encima del dedo (que tapa el puntico).
+              No se sale por los lados: el piquito sí sigue al puntico. */}
+          {burbuja && (
+            <>
+              <span
+                aria-hidden
+                className="pointer-events-none absolute bottom-full z-10 mb-1 flex flex-col items-center whitespace-nowrap rounded-2xl bg-[#f3eee2] px-3.5 py-1.5 text-[#102a24] shadow-[0_14px_30px_-12px_rgb(0_0_0_/_0.65)]"
+                // El punto de la burbuja que queda sobre el puntico va en la misma
+                // proporción: al principio, su borde izquierdo; al final, el derecho.
+                // Así nunca se sale de la barra y el piquito siempre cae debajo de ella.
+                style={{ left: `${pct}%`, transform: `translateX(-${pct}%)` }}
+              >
+                <span className="text-xl font-bold leading-tight tabular-nums">{mmss(mostrado)}</span>
+                {pieBurbuja && (
+                  <span className={`text-[0.7rem] font-semibold leading-tight ${fino ? "text-[#8a6326]" : "text-[#102a24]/60"}`}>
+                    {pieBurbuja}
+                  </span>
+                )}
+              </span>
+              <span
+                aria-hidden
+                className="pointer-events-none absolute bottom-full z-10 mb-[0.05rem] h-2.5 w-2.5 -translate-x-1/2 rotate-45 rounded-[2px] bg-[#f3eee2]"
+                style={{ left: `clamp(1.1rem, ${pct}%, calc(100% - 1.1rem))` }}
+              />
+            </>
+          )}
           <span
-            className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-[#c49a52] to-[#fbefcd]"
+            className={`absolute inset-x-0 top-1/2 -translate-y-1/2 rounded-full bg-fg/10 transition-[height] ${
+              arrastrando ? "h-2" : "h-1.5"
+            }`}
+          />
+          {/* Mientras suena, el avance se desliza entre una actualización y la otra
+              (llegan 4 por segundo); mientras se arrastra va pegado al dedo, sin demora. */}
+          <span
+            className={`absolute left-0 top-1/2 -translate-y-1/2 rounded-full bg-gradient-to-r from-[#c49a52] to-[#fbefcd] ${
+              arrastrando ? "h-2" : "h-1.5 transition-[width] duration-200 ease-out"
+            }`}
             style={{ width: `${pct}%` }}
           />
           <span
-            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_10px_rgb(255_255_255_/_0.6)] transition-[width,height] ${
-              arrastre === null ? "h-4 w-4" : "h-6 w-6"
+            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_10px_rgb(255_255_255_/_0.6)] ${
+              arrastrando ? "h-6 w-6 transition-[width,height]" : "h-4 w-4 transition-[left,width,height] duration-200 ease-out"
             }`}
             style={{ left: `${pct}%` }}
           />
         </div>
-        <div className="-mt-1 flex justify-between text-xs tabular-nums text-muted">
-          <span>{mmss(mostrado)}</span>
+        <div className="relative -mt-1 flex justify-between text-xs tabular-nums text-muted">
+          <span className={salto !== null ? "font-semibold text-fg" : ""}>{mmss(mostrado)}</span>
+          {/* Lo que saltaron los botones de 10 s, sumado si se tocan seguido: «+30 s». */}
+          {salto !== null && salto !== 0 && (
+            <span
+              aria-hidden
+              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#f3eee2] px-2.5 py-0.5 text-xs font-bold text-[#102a24]"
+            >
+              {salto > 0 ? "+" : "−"}
+              {Math.abs(salto)} s
+            </span>
+          )}
           <span>{mmss(duracion)}</span>
         </div>
       </div>
