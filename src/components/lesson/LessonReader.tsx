@@ -60,6 +60,35 @@ function mmss(seg: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+/** Botón redondo de «10 segundos atrás» o «10 segundos adelante». */
+function BotonSalto({
+  segundos,
+  onSaltar,
+  activo,
+}: {
+  segundos: number;
+  onSaltar: (delta: number) => void;
+  activo: boolean;
+}) {
+  const atras = segundos < 0;
+  return (
+    <button
+      onClick={() => onSaltar(segundos)}
+      disabled={!activo}
+      aria-label={atras ? `Atrasar ${-segundos} segundos` : `Adelantar ${segundos} segundos`}
+      className="relative grid h-11 w-11 place-items-center rounded-full text-fg/80 shadow-[inset_0_0_0_1px_rgb(255_255_255_/_0.14)] transition hover:text-fg active:scale-95 disabled:opacity-40"
+    >
+      <svg viewBox="0 0 24 24" className={`h-7 w-7 fill-none stroke-current ${atras ? "" : "-scale-x-100"}`} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
+        <path d="M4 3.8v3.6h3.6" />
+      </svg>
+      <span className="absolute text-[0.62rem] font-semibold tabular-nums" aria-hidden>
+        {Math.abs(segundos)}
+      </span>
+    </button>
+  );
+}
+
 /**
  * Reproductor del audio narrado (MP3 de alta calidad), a la vista y de vidrio:
  * play, barra de avance que se puede tocar, tiempo, duración y velocidad.
@@ -87,6 +116,11 @@ function FilePlayer({
   const [sonando, setSonando] = useState(false);
   const [actual, setActual] = useState(0);
   const [duracion, setDuracion] = useState(0);
+  // Segundo al que apunta el dedo MIENTRAS arrastra el puntico (null si no arrastra).
+  const [arrastre, setArrastre] = useState<number | null>(null);
+  const barra = useRef<HTMLDivElement>(null);
+  // El dedo que empezó el arrastre: los demás dedos no lo interrumpen.
+  const dedo = useRef<number | null>(null);
   const urlMusica = musicaIncluida ? "" : musicaDeFondo();
 
   function setSpeed(v: number) {
@@ -111,10 +145,18 @@ function FilePlayer({
     m.loop = true;
   }, [conMusica]);
 
+  /** ¿La voz está sonando de verdad (no en pausa ni esperando a cargar)? */
+  function vozSonando() {
+    const v = ref.current;
+    return Boolean(v && !v.paused && v.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA);
+  }
+
   function conLaVoz(accion: "sonar" | "parar" | "volver") {
     const m = fondo.current;
     if (!m || !conMusica) return;
-    if (accion === "sonar") void m.play().catch(() => {});
+    // Solo arranca si la voz ya suena; si todavía está cargando, arranca con
+    // ella en `onPlaying`.
+    if (accion === "sonar" && vozSonando()) void m.play().catch(() => {});
     if (accion === "parar") m.pause();
     if (accion === "volver") {
       m.pause();
@@ -156,6 +198,26 @@ function FilePlayer({
     }
   }
 
+  /*
+   * Al quitar este reproductor (otra lección, o el respaldo con la voz del
+   * aparato si el MP3 falla), se borra lo que quedó en la pantalla de bloqueo:
+   * si no, seguía el título de este audio y sus botones apuntaban a un
+   * reproductor que ya no existe.
+   */
+  useEffect(() => {
+    return () => {
+      if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+      try {
+        navigator.mediaSession.metadata = null;
+        for (const accion of ["play", "pause", "seekbackward", "seekforward"] as const) {
+          navigator.mediaSession.setActionHandler(accion, null);
+        }
+      } catch {
+        /* navegador sin soporte completo */
+      }
+    };
+  }, []);
+
   function alternar() {
     const a = ref.current;
     if (!a) return;
@@ -163,23 +225,118 @@ function FilePlayer({
     else a.pause();
   }
 
-  function buscar(e: React.PointerEvent<HTMLDivElement>) {
-    const a = ref.current;
-    if (!a || !duracion) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const k = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-    a.currentTime = k * duracion;
-    setActual(a.currentTime);
+  /*
+   * ADELANTAR Y ATRASAR (Sebastián, 2-dic-2026: «no se puede adelantar ni
+   * atrasar; en el celular arrastro el puntico y no deja»). Eran dos fallos:
+   *  1. El almacén de Azure respondía con su versión de 2009, que no entiende
+   *     «dame el audio desde el minuto tal»: mandaba el archivo entero desde el
+   *     principio y el celular daba el audio por no adelantable. Se arregló en
+   *     Azure (versión por defecto 2021-08-06 en stgembcurso).
+   *  2. Esta barra solo atendía un toque: no había arrastre, y en el celular
+   *     arrastrar movía la página. Ahora el puntico se arrastra (el dedo queda
+   *     «enganchado» a la barra hasta soltar), la zona de toque es grande y hay
+   *     botones de 10 segundos atrás y adelante.
+   * Mientras se arrastra solo se mueve el puntico; el audio salta al soltar
+   * (saltar a cada milímetro pediría el audio al servidor muchas veces).
+   */
+  function segundosEn(clientX: number): number | null {
+    const el = barra.current;
+    if (!el || !duracion) return null;
+    const r = el.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * duracion;
   }
 
+  function ir(segundos: number) {
+    const a = ref.current;
+    if (!a || !duracion) return;
+    const s = Math.min(Math.max(0, segundos), duracion);
+    a.currentTime = s;
+    setActual(s);
+  }
+
+  function saltar(delta: number) {
+    const a = ref.current;
+    if (a) ir(a.currentTime + delta);
+  }
+
+  function alTocarBarra(e: React.PointerEvent<HTMLDivElement>) {
+    if (dedo.current !== null) return; // ya hay un dedo arrastrando
+    const s = segundosEn(e.clientX);
+    if (s === null) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId); // el dedo queda «enganchado» a la barra
+    } catch {
+      // Sin enganche no se puede seguir el dedo con seguridad (si se suelta por
+      // fuera, el arrastre quedaría activo): se toma como un toque y listo.
+      ir(s);
+      return;
+    }
+    dedo.current = e.pointerId;
+    setArrastre(s);
+  }
+
+  function alMoverDedo(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerId !== dedo.current) return;
+    const s = segundosEn(e.clientX);
+    if (s !== null) setArrastre(s);
+  }
+
+  function alSoltar(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerId !== dedo.current) return;
+    const s = segundosEn(e.clientX) ?? arrastre;
+    if (s !== null) ir(s);
+    soltarArrastre();
+  }
+
+  /**
+   * El arrastre se acaba sin saltar: el celular tomó el gesto para desplazar la
+   * página (pointercancel) o se perdió el «enganche» del dedo a la barra por
+   * cualquier motivo (lostpointercapture). Sin esto el puntico podía quedar
+   * pegado en un lugar distinto al del audio (lo encontró Codex en la auditoría).
+   */
+  function soltarArrastre() {
+    dedo.current = null;
+    setArrastre(null);
+  }
+
+  /** Teclado, como un control deslizante normal: flechas, Inicio, Fin y página. */
   function teclas(e: React.KeyboardEvent<HTMLDivElement>) {
-    const a = ref.current;
-    if (!a || !duracion) return;
-    if (e.key === "ArrowRight") a.currentTime = Math.min(duracion, a.currentTime + 5);
-    if (e.key === "ArrowLeft") a.currentTime = Math.max(0, a.currentTime - 5);
+    if (!duracion) return;
+    const accion: Record<string, () => void> = {
+      ArrowRight: () => saltar(5),
+      ArrowUp: () => saltar(5),
+      ArrowLeft: () => saltar(-5),
+      ArrowDown: () => saltar(-5),
+      PageUp: () => saltar(30),
+      PageDown: () => saltar(-30),
+      Home: () => ir(0),
+      End: () => ir(duracion),
+    };
+    const hacer = accion[e.key];
+    if (!hacer) return;
+    e.preventDefault(); // que la página no se desplace con la misma tecla
+    hacer();
   }
 
-  const pct = duracion ? Math.min(100, (actual / duracion) * 100) : 0;
+  /**
+   * La duración real (algunos MP3 la corrigen al ir cargando). Si deja de ser
+   * válida (NaN o infinita), se vuelve a 0: los controles se apagan en vez de
+   * seguir con la de antes.
+   */
+  function leerDuracion() {
+    const a = ref.current;
+    if (!a) return;
+    if (Number.isFinite(a.duration) && a.duration > 0) {
+      setDuracion(a.duration);
+    } else {
+      setDuracion(0);
+      soltarArrastre();
+    }
+  }
+
+  // Siempre dentro de la duración (si la duración deja de ser válida, 0).
+  const mostrado = Math.min(Math.max(0, arrastre ?? actual), duracion);
+  const pct = duracion ? Math.min(100, (mostrado / duracion) * 100) : 0;
 
   return (
     <div className="tarjeta !rounded-[1.6rem] p-4 sm:p-5">
@@ -189,11 +346,10 @@ function FilePlayer({
         preload="metadata"
         className="hidden"
         onLoadedMetadata={() => {
-          if (ref.current) {
-            ref.current.playbackRate = rate;
-            setDuracion(ref.current.duration);
-          }
+          if (ref.current) ref.current.playbackRate = rate;
+          leerDuracion();
         }}
+        onDurationChange={leerDuracion}
         onTimeUpdate={() => {
           if (ref.current) setActual(ref.current.currentTime);
         }}
@@ -207,6 +363,10 @@ function FilePlayer({
           setSonando(false);
           conLaVoz("parar");
         }}
+        // Mientras la voz se recarga (por ejemplo, tras un salto) la música de
+        // fondo espera con ella, en vez de quedar sonando sola.
+        onWaiting={() => conLaVoz("parar")}
+        onPlaying={() => conLaVoz("sonar")}
         onEnded={() => {
           setSonando(false);
           conLaVoz("volver");
@@ -215,7 +375,9 @@ function FilePlayer({
         Tu navegador no puede reproducir este audio.
       </audio>
 
-      <div className="flex items-center gap-4">
+      {/* 10 s atrás · escuchar/pausar · 10 s adelante */}
+      <div className="flex items-center justify-center gap-6">
+        <BotonSalto segundos={-10} onSaltar={saltar} activo={duracion > 0} />
         <button
           onClick={alternar}
           aria-label={sonando ? "Pausar" : "Escuchar la lección"}
@@ -225,32 +387,47 @@ function FilePlayer({
             {sonando ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5.5v13l10.5-6.5L8 5.5Z" />}
           </svg>
         </button>
-        <div className="min-w-0 flex-1">
-          <div
-            role="slider"
-            aria-label="Avance del audio"
-            aria-valuemin={0}
-            aria-valuemax={Math.round(duracion)}
-            aria-valuenow={Math.round(actual)}
-            tabIndex={0}
-            onPointerDown={buscar}
-            onKeyDown={teclas}
-            className="relative h-5 cursor-pointer"
-          >
-            <span className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-fg/10" />
-            <span
-              className="absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-gradient-to-r from-[#c49a52] to-[#fbefcd]"
-              style={{ width: `${pct}%` }}
-            />
-            <span
-              className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_10px_rgb(255_255_255_/_0.6)]"
-              style={{ left: `${pct}%` }}
-            />
-          </div>
-          <div className="mt-1 flex justify-between text-xs tabular-nums text-muted">
-            <span>{mmss(actual)}</span>
-            <span>{mmss(duracion)}</span>
-          </div>
+        <BotonSalto segundos={10} onSaltar={saltar} activo={duracion > 0} />
+      </div>
+
+      {/* La barra: se toca o se arrastra el puntico. La zona de toque es alta
+          (44 px) aunque la línea se vea delgada, para el dedo. «pan-y»: si el dedo
+          va hacia arriba o abajo, la página se desplaza como siempre; si va de lado,
+          mueve el audio. */}
+      <div className="mt-3">
+        <div
+          ref={barra}
+          role="slider"
+          aria-label="Avance del audio"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duracion)}
+          aria-valuenow={Math.round(mostrado)}
+          aria-valuetext={`${mmss(mostrado)} de ${mmss(duracion)}`}
+          tabIndex={0}
+          onPointerDown={alTocarBarra}
+          onPointerMove={alMoverDedo}
+          onPointerUp={alSoltar}
+          onPointerCancel={(e) => e.pointerId === dedo.current && soltarArrastre()}
+          onLostPointerCapture={(e) => e.pointerId === dedo.current && soltarArrastre()}
+          onKeyDown={teclas}
+          style={{ touchAction: "pan-y" }}
+          className="relative h-11 cursor-pointer select-none"
+        >
+          <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-fg/10" />
+          <span
+            className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-[#c49a52] to-[#fbefcd]"
+            style={{ width: `${pct}%` }}
+          />
+          <span
+            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_10px_rgb(255_255_255_/_0.6)] transition-[width,height] ${
+              arrastre === null ? "h-4 w-4" : "h-6 w-6"
+            }`}
+            style={{ left: `${pct}%` }}
+          />
+        </div>
+        <div className="-mt-1 flex justify-between text-xs tabular-nums text-muted">
+          <span>{mmss(mostrado)}</span>
+          <span>{mmss(duracion)}</span>
         </div>
       </div>
 
@@ -284,7 +461,7 @@ function FilePlayer({
               setConMusica(nueva);
               const m = fondo.current;
               if (!m) return;
-              if (nueva && ref.current && !ref.current.paused) void m.play().catch(() => {});
+              if (nueva && vozSonando()) void m.play().catch(() => {});
               if (!nueva) m.pause();
             }}
             aria-pressed={conMusica}
