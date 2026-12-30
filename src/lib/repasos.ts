@@ -31,15 +31,21 @@ interface Bloque {
   /** Cuántas lecciones repasa cada día. */
   porDia: number;
   nombre: string;
+  /**
+   * Los tres últimos repasos traen además una idea propia que se repite todos sus
+   * días, y es el título de la lección («No soy un cuerpo. Soy libre…»). Los tres
+   * primeros no: su título solo anuncia el repaso. Igual en `recordatorio.js`.
+   */
+  principal?: boolean;
 }
 
 const BLOQUES: Bloque[] = [
   { desde: 51, hasta: 60, repasaDesde: 1, porDia: 5, nombre: "Primer repaso" },
   { desde: 81, hasta: 90, repasaDesde: 61, porDia: 2, nombre: "Segundo repaso" },
   { desde: 111, hasta: 120, repasaDesde: 91, porDia: 2, nombre: "Tercer repaso" },
-  { desde: 141, hasta: 150, repasaDesde: 121, porDia: 2, nombre: "Cuarto repaso" },
-  { desde: 171, hasta: 180, repasaDesde: 151, porDia: 2, nombre: "Quinto repaso" },
-  { desde: 201, hasta: 220, repasaDesde: 181, porDia: 1, nombre: "Sexto repaso" },
+  { desde: 141, hasta: 150, repasaDesde: 121, porDia: 2, nombre: "Cuarto repaso", principal: true },
+  { desde: 171, hasta: 180, repasaDesde: 151, porDia: 2, nombre: "Quinto repaso", principal: true },
+  { desde: 201, hasta: 220, repasaDesde: 181, porDia: 1, nombre: "Sexto repaso", principal: true },
 ];
 
 export interface Repaso {
@@ -47,6 +53,8 @@ export interface Repaso {
   nombre: string;
   /** Números de las lecciones que se repasan ese día. */
   lecciones: number[];
+  /** ¿El título de ese día es una idea para repetir, y no solo el anuncio del repaso? */
+  conPrincipal: boolean;
 }
 
 /** ¿Es un día de repaso? Devuelve qué repasa, o null si es una lección normal. */
@@ -58,6 +66,7 @@ export function repasoDe(numero: number): Repaso | null {
       return {
         nombre: b.nombre,
         lecciones: Array.from({ length: b.porDia }, (_, i) => primera + i),
+        conPrincipal: Boolean(b.principal),
       };
     }
   }

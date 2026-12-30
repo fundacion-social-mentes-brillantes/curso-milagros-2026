@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { RouteGuard } from "@/components/common/RouteGuard";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { getLessonByNumber } from "@/lib/lessons";
+import { getLessonByNumber, listLessons } from "@/lib/lessons";
 import { getLessonProgress, getUserProgress, leccionDelDia, marcoAlgoHoy } from "@/lib/progress";
 import { ideaDeLeccion } from "@/lib/idea-leccion";
+import { repasoDe } from "@/lib/repasos";
 import { PrimerParrafo } from "@/components/lesson/OriginalText";
 import { Revela } from "@/components/marca/Revela";
 import { ICONO_COMPARTE, ICONO_ESCUCHA, ICONO_LEE, ICONO_VIDEO } from "@/components/lesson/TituloSeccion";
@@ -45,6 +46,8 @@ function HoyInner() {
   const [hechaHoy, setHechaHoy] = useState(false);
   const [leccion, setLeccion] = useState<Lesson | null | undefined>(undefined);
   const [hecha, setHecha] = useState(false);
+  // Los días de repaso: el nombre de cada idea que se repasa (vacío si no se pudo leer).
+  const [repasadas, setRepasadas] = useState<{ numero: number; idea: string }[]>([]);
 
   useEffect(() => {
     if (!appUser) return;
@@ -54,14 +57,23 @@ function HoyInner() {
       const dia = marcoAlgoHoy(appUser.lastCompletedAt)
         ? leccionDelDia(actual, await getUserProgress(appUser.uid))
         : { numero: actual, hechaHoy: false };
-      const [l, p] = await Promise.all([
+      const repaso = repasoDe(dia.numero);
+      const [l, p, todas] = await Promise.all([
         getLessonByNumber(dia.numero).catch(() => null),
         dia.hechaHoy ? null : getLessonProgress(appUser.uid, dia.numero).catch(() => null),
+        repaso ? listLessons().catch(() => []) : [],
       ]);
       if (!vivo) return;
       setN(dia.numero);
       setHechaHoy(dia.hechaHoy);
       setHecha(dia.hechaHoy || Boolean(p?.completed));
+      const nombres = (repaso?.lecciones ?? []).map((numero) => ({
+        numero,
+        // Sin las aclaraciones entre corchetes de las primeras lecciones, para que quepan
+        // las cinco de un repaso; completas están en la pantalla de la lección.
+        idea: (todas.find((x) => x.number === numero)?.title ?? "").replace(/\s*\[[^\]]*\]/g, "").trim(),
+      }));
+      setRepasadas(nombres.every((x) => x.idea) ? nombres : []);
       setLeccion(l);
     })();
     return () => {
@@ -73,7 +85,9 @@ function HoyInner() {
   // Ya hizo la de hoy: puede adelantar la siguiente si el tope del día lo permite.
   const puedeSeguir = hechaHoy && actual !== n && (appUser.hechasHoy ?? 0) < MAX_LECCIONES_DIA;
   const titulo = leccion?.title ?? "";
-  const { idea } = ideaDeLeccion(titulo, n);
+  // En un repaso, la idea principal del día (si la trae) y debajo las que se repasan,
+  // con su nombre: «vuelvo sobre la lección 198» no decía cuál era (Valeria, 30-dic-2026).
+  const idea = repasadas.length === 0 ? ideaDeLeccion(titulo, n).idea : repasoDe(n)?.conPrincipal ? titulo : "";
   const conAudio = appUser.plan !== "ordinario" || appUser.role === "admin" || Boolean(appUser.voiceReader);
   const texto = leccion?.originalTextLoaded ? leccion.originalText : "";
 
@@ -112,6 +126,26 @@ function HoyInner() {
                 className="mt-2 text-[1.55rem] font-medium leading-[1.3] tracking-[-0.03em] md:text-[1.9rem]"
               />
             </div>
+          )}
+          {repasadas.length > 0 && (
+            <ul
+              className={`aparece max-w-[34rem] [animation-delay:.3s] ${idea ? "mt-6" : "mt-8"} ${repasadas.length > 2 ? "space-y-2.5" : "space-y-4"}`}
+            >
+              {repasadas.map((r) => (
+                <li key={r.numero}>
+                  <p className="etiqueta">Repaso de la lección {r.numero}</p>
+                  <p
+                    className={
+                      repasadas.length > 2
+                        ? "mt-0.5 text-[0.98rem] font-medium leading-[1.35] tracking-[-0.01em] md:text-[1.1rem]"
+                        : "mt-1.5 text-[1.2rem] font-medium leading-[1.35] tracking-[-0.02em] md:text-[1.4rem]"
+                    }
+                  >
+                    {r.idea}
+                  </p>
+                </li>
+              ))}
+            </ul>
           )}
 
           <div className="aparece mt-8 flex flex-wrap items-center gap-3 [animation-delay:.35s]">

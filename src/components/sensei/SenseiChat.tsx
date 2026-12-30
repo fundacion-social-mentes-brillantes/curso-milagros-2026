@@ -12,6 +12,7 @@ import {
   SENSEI_TAGLINE,
   SENSEI_WELCOME,
 } from "@/lib/sensei-prompt";
+import { useSobreElTeclado } from "./useSobreElTeclado";
 
 interface Msg {
   role: "user" | "assistant";
@@ -84,9 +85,21 @@ export function SenseiChat() {
     }
   }, [messages, busy, open]);
 
+  /*
+   * En el celular NO se abre el teclado solo: tapaba la mitad de la conversación
+   * apenas se abría Lumi (Valeria, 30-dic-2026: «se ve así cortado»). Sale cuando
+   * la persona toca la caja. En el computador sí se deja el cursor listo.
+   */
   useEffect(() => {
-    if (open) inputRef.current?.focus();
+    if (open && window.matchMedia("(hover: hover) and (pointer: fine)").matches) inputRef.current?.focus();
   }, [open]);
+
+  // Y cuando el teclado sale, el chat se acomoda en lo que queda libre encima.
+  const reglaRef = useRef<HTMLDivElement>(null);
+  const libre = useSobreElTeclado(open, reglaRef, inputRef);
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [libre]);
 
   /*
    * LA CAJA CRECE CON LO QUE SE ESCRIBE, para verlo completo y corregir antes de
@@ -262,12 +275,16 @@ export function SenseiChat() {
       )}
 
       {/* Panel de chat */}
+      {open && <div ref={reglaRef} aria-hidden className="pointer-events-none invisible fixed inset-0 -z-10" />}
       {open && (
-        <div className="fixed inset-x-3 bottom-3 z-50 animate-fade-up sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[384px]">
+        <div
+          className="fixed inset-x-3 bottom-[calc(0.75rem-var(--corrido,0px))] z-50 animate-fade-up sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[384px]"
+          style={libre ? { bottom: libre.abajo + 8 } : undefined}
+        >
           {/* Fondo sólido: el vidrio de las tarjetas dejaba ver la página detrás de lo que se lee. */}
           <div
             className="card flex h-[72vh] max-h-[600px] flex-col overflow-hidden sm:h-[560px]"
-            style={{ background: "rgb(var(--surface))" }}
+            style={{ background: "rgb(var(--surface))", ...(libre ? { height: Math.min(600, libre.alto - 16) } : null) }}
           >
             {/* Cabecera */}
             <div className="lumi-cabeza bg-gradient-to-r from-primary to-primary-soft text-primary-fg">
@@ -448,7 +465,7 @@ export function SenseiChat() {
                   );
                 })}
               </div>
-              <p className="mt-2 text-center text-[0.68rem] leading-snug text-muted">
+              <p className={cn("mt-2 text-center text-[0.68rem] leading-snug text-muted", libre && "hidden")}>
                 {MODOS.find((m) => m.pensar === pensar)?.ayuda} Es una guía con IA y puede equivocarse: la fuente es
                 siempre el texto original del Curso.
               </p>

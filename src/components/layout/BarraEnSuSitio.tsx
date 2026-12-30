@@ -23,14 +23,36 @@ import { useEffect, useRef } from "react";
  * Solo en el iPhone y con la app instalada: ahí la pantalla completa es
  * `screen.height`. En el navegador normal, Safari tiene sus propias barras y no
  * se puede saber; en Android no pasa.
+ *
+ * OJO CON EL RELOJ: la página empieza debajo de la franja del reloj (59 puntos en
+ * el iPhone de Valeria), así que SIEMPRE falta ese pedazo aunque todo esté bien.
+ * Se mide cuando está sano, se recuerda y se descuenta; sin descontarlo, la barra
+ * bajaría de más y quedaría cortada por el borde.
  */
 const MUCHO = 90;
+/** Mientras no se haya medido: la franja del reloj va de 44 a 62 según el iPhone. */
+const RELOJ_NORMAL = 54;
+const CLAVE_RELOJ = "gemb.franja-reloj";
 
-/** Lo que le falta al recuadro para llegar al borde de abajo (0 si está bien). */
-export function cuantoFalta(altoPantalla: number, bordeAbajo: number, escribiendo: boolean): number {
+/** Cuánto hay que bajar la barra para que quede en su sitio (0 si está bien). */
+export function cuantoFalta(altoPantalla: number, bordeAbajo: number, escribiendo: boolean, reloj: number): number {
   if (escribiendo) return 0;
   const falta = Math.round(altoPantalla - bordeAbajo);
-  return falta > MUCHO ? falta : 0;
+  return falta > MUCHO ? falta - reloj : 0;
+}
+
+/** La franja del reloj: si la pantalla está sana se mide y se guarda; si no, la última que se midió. */
+function franjaDelReloj(diferencia: number): number {
+  try {
+    if (!escribiendo() && diferencia >= 0 && diferencia <= MUCHO) {
+      localStorage.setItem(CLAVE_RELOJ, String(Math.round(diferencia)));
+    }
+    const guardada = localStorage.getItem(CLAVE_RELOJ);
+    if (guardada !== null && Number.isFinite(Number(guardada))) return Number(guardada);
+  } catch {
+    /* sin localStorage: la normal */
+  }
+  return RELOJ_NORMAL;
 }
 
 function escribiendo(): boolean {
@@ -53,7 +75,8 @@ export function BarraEnSuSitio() {
       const vv = window.visualViewport;
       // Acostado o con la página ampliada con los dedos no se puede comparar.
       if (!r || window.matchMedia("(orientation: landscape)").matches || (vv && vv.scale > 1.05)) return 0;
-      return cuantoFalta(Math.max(screen.width, screen.height), r.bottom, escribiendo());
+      const alto = Math.max(screen.width, screen.height);
+      return cuantoFalta(alto, r.bottom, escribiendo(), franjaDelReloj(alto - r.bottom));
     }
 
     function revisar() {

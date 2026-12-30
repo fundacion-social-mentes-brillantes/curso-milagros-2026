@@ -4,9 +4,10 @@
  * EL RECORDATORIO DIARIO, personal (GET /api/recordatorio-diario).
  *
  * Corre UNA vez de madrugada y deja el día entero preparado para cada persona:
- * el aviso de las 3 a.m. más tres recordatorios repartidos al azar, TODOS con
- * la misma idea —la de la lección en la que va— y un enlace que la lleva justo
- * a esa lección.
+ * el aviso de las 3 a.m. más tres recordatorios repartidos al azar, TODOS de la
+ * lección en la que va y con un enlace que la lleva justo a esa lección. Los días
+ * normales traen la misma idea; los de repaso se turnan entre la idea principal
+ * y las que se repasan (ver `avisosDelDia`).
  *
  * Que los tres del día se dejen programados de una vez, con el texto YA FIJADO,
  * no es un capricho: es lo que garantiza que si marcas la lección a las 10 a.m.,
@@ -40,17 +41,21 @@ const SEPARACION_MINIMA = 150; // 2 h 30 min entre uno y otro
  * lección se titula "El repaso de hoy abarca las siguientes ideas:". Mandar eso
  * en un aviso no le dice nada a nadie.
  *
- * La estructura de repasos es fija, así que se calcula y el aviso dice QUÉ se
- * repasa. Es la misma tabla que `src/lib/repasos.ts` en la app: si se cambia
- * una, cambiar la otra.
+ * La estructura de repasos es fija, así que se calcula y el aviso trae el
+ * NOMBRE de la idea que se repasa. Es la misma tabla que `src/lib/repasos.ts` en
+ * la app: si se cambia una, cambiar la otra.
+ *
+ * `principal`: los tres últimos repasos traen además una idea propia que se repite
+ * los diez (o veinte) días, y es el título de la lección. Los tres primeros no: su
+ * título solo anuncia el repaso («Hoy repasaremos estas ideas:»).
  */
 const BLOQUES_DE_REPASO = [
   { desde: 51, hasta: 60, repasaDesde: 1, porDia: 5 },
   { desde: 81, hasta: 90, repasaDesde: 61, porDia: 2 },
   { desde: 111, hasta: 120, repasaDesde: 91, porDia: 2 },
-  { desde: 141, hasta: 150, repasaDesde: 121, porDia: 2 },
-  { desde: 171, hasta: 180, repasaDesde: 151, porDia: 2 },
-  { desde: 201, hasta: 220, repasaDesde: 181, porDia: 1 },
+  { desde: 141, hasta: 150, repasaDesde: 121, porDia: 2, principal: true },
+  { desde: 171, hasta: 180, repasaDesde: 151, porDia: 2, principal: true },
+  { desde: 201, hasta: 220, repasaDesde: 181, porDia: 1, principal: true },
 ];
 
 function repasoDe(n) {
@@ -84,11 +89,42 @@ async function cargarIdeas() {
   return ideas;
 }
 
+/**
+ * El nombre de una idea, para leerlo en un aviso: sin las aclaraciones entre
+ * corchetes de las primeras lecciones («en esta habitación [en esta calle…]»),
+ * que harían un aviso larguísimo en los repasos de cinco ideas (51 a 60).
+ */
+function nombreCorto(mapa, leccion) {
+  const t = (mapa.get(leccion) ?? "").replace(/\s*\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim();
+  return !t || FRASE_DE_REPASO.test(t) ? "" : t;
+}
+
+/**
+ * Las ideas de un día de repaso, en orden: la principal (si ese repaso la tiene)
+ * y las que se repasan. `null` si no es repaso o si faltara algún nombre.
+ *
+ * El repaso se decide por la ESTRUCTURA del Curso, no por cómo esté escrito el
+ * título: así sigue funcionando aunque cambie la traducción.
+ */
+function ideasDeRepaso(mapa, leccion) {
+  const repasa = repasoDe(leccion);
+  if (!repasa) return null;
+  const repasos = repasa.map((n) => ({ n, idea: nombreCorto(mapa, n) }));
+  if (!repasos.every((r) => r.idea)) return null;
+  const tienePrincipal = BLOQUES_DE_REPASO.some((b) => b.principal && leccion >= b.desde && leccion <= b.hasta);
+  return { principal: tienePrincipal ? nombreCorto(mapa, leccion) : "", repasos };
+}
+
+/** Todo lo del día en una sola frase (la usa la app de Android). */
 function ideaDe(mapa, leccion) {
-  // El repaso se decide por la ESTRUCTURA del Curso, no por cómo esté escrito
-  // el título: así sigue funcionando aunque cambie la traducción.
   const repasa = repasoDe(leccion);
   if (repasa) {
+    // Los nombres de las ideas, no «vuelves sobre la lección 198», que obligaba a
+    // ir a buscar cuál era (Valeria, 30-dic-2026).
+    const r = ideasDeRepaso(mapa, leccion);
+    if (r) return { idea: [r.principal, ...r.repasos.map((x) => x.idea)].filter(Boolean).join(" · "), esRepaso: true };
+
+    // Respaldo: si faltara algún nombre, al menos cuáles son.
     const cuales = enumerar(repasa);
     const idea =
       repasa.length === 1
@@ -100,6 +136,43 @@ function ideaDe(mapa, leccion) {
   const t = (mapa.get(leccion) ?? "").trim();
   if (!t || FRASE_DE_REPASO.test(t)) return { idea: RESPALDO, esRepaso: true };
   return { idea: t, esRepaso: false };
+}
+
+/**
+ * LO QUE DICE CADA AVISO DEL DÍA, en orden (el de las 3 a. m. y los demás).
+ *
+ * Un día normal, todos traen la misma idea: la de la lección.
+ *
+ * Un día de repaso se van turnando (Valeria, 30-dic-2026: «que en una notificación
+ * aparezca la lección principal y en la siguiente el nombre del repaso, y así
+ * sucesivamente en el día»). Con dos ideas para repasar: principal, una,
+ * principal, la otra. Los repasos sin idea principal se turnan entre las suyas, y
+ * si hay más ideas que avisos (51 a 60: cinco para cuatro), el último trae las que
+ * faltan, para que en el día salgan todas.
+ */
+function avisosDelDia(mapa, leccion, cuantos) {
+  const normal = (i) => (i === 0 ? `Lección ${leccion}` : `Repite tu idea de hoy · Lección ${leccion}`);
+  const r = ideasDeRepaso(mapa, leccion);
+  if (!r) {
+    const { idea, esRepaso } = ideaDe(mapa, leccion);
+    return Array.from({ length: cuantos }, (_, i) => ({
+      titulo: !esRepaso ? normal(i) : i === 0 ? `Lección ${leccion} · Repaso` : `Vuelve a tu repaso · Lección ${leccion}`,
+      idea,
+    }));
+  }
+
+  const delRepaso = (lista) => ({
+    titulo: `Lección ${leccion} · Repaso de la ${lista.map((x) => x.n).join(" y la ")}`,
+    idea: lista.map((x) => x.idea).join(" · "),
+  });
+  return Array.from({ length: cuantos }, (_, i) => {
+    if (r.principal) {
+      if (i % 2 === 0) return { titulo: normal(i), idea: r.principal };
+      return delRepaso([r.repasos[((i - 1) / 2) % r.repasos.length]]);
+    }
+    if (i === cuantos - 1 && r.repasos.length > cuantos) return delRepaso(r.repasos.slice(i));
+    return delRepaso([r.repasos[i % r.repasos.length]]);
+  });
 }
 
 /** Fecha de hoy en Colombia (YYYY-MM-DD). Colombia es siempre UTC-5. */
@@ -314,31 +387,17 @@ app.http("recordatorioDiario", {
       const lista = [];
 
       for (const [leccion, uids] of porLeccion) {
-        const { idea, esRepaso } = ideaDe(mapa, leccion);
+        const [primero, ...siguientes] = avisosDelDia(mapa, leccion, 1 + momentos.length);
 
         // 1) El de la madrugada: sale ya y queda esperando en el teléfono.
-        lista.push({
-          uids,
-          leccion,
-          idea,
-          titulo: esRepaso ? `Lección ${leccion} · Repaso` : `Lección ${leccion}`,
-          cuando: null,
-        });
+        lista.push({ uids, leccion, ...primero, cuando: null });
 
-        // 2) Los tres del día: misma idea, mismo enlace, a horas al azar.
-        for (const minuto of momentos) {
+        // 2) Los tres del día: mismo enlace, a horas al azar.
+        momentos.forEach((minuto, i) => {
           const cuando = instanteBogota(hoy, minuto);
-          if (!Number.isFinite(cuando) || cuando <= ahora) continue;
-          lista.push({
-            uids,
-            leccion,
-            idea,
-            titulo: esRepaso
-              ? `Vuelve a tu repaso · Lección ${leccion}`
-              : `Repite tu idea de hoy · Lección ${leccion}`,
-            cuando,
-          });
-        }
+          if (!Number.isFinite(cuando) || cuando <= ahora) return;
+          lista.push({ uids, leccion, ...siguientes[i], cuando });
+        });
       }
 
       if (simular) {
@@ -402,4 +461,4 @@ app.http("recordatorioDiario", {
 
 // La app de Android (widget «Lección de hoy» y alarma diaria) usa la MISMA regla
 // y las mismas ideas que este recordatorio: así nunca se contradicen.
-module.exports = { leccionDelDia, fechaBogota, cargarIdeas, ideaDe };
+module.exports = { leccionDelDia, fechaBogota, cargarIdeas, ideaDe, avisosDelDia };

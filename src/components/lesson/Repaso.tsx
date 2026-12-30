@@ -26,8 +26,10 @@ export function Repaso({ lessonNumber }: { lessonNumber: number }) {
   const repaso = repasoDe(lessonNumber);
   const [titulos, setTitulos] = useState<Map<number, string> | null>(null);
 
+  // Depende del NÚMERO, no de `repaso`: ese objeto es nuevo en cada pintada, y con él
+  // la lista se volvía a pedir sin parar (1.421 veces en 5 segundos, 30-dic-2026).
   useEffect(() => {
-    if (!repaso) return;
+    if (!repasoDe(lessonNumber)) return;
     let vivo = true;
     fetch("/lessons/index.json", { cache: "force-cache" })
       .then((r) => (r.ok ? r.json() : []))
@@ -41,7 +43,7 @@ export function Repaso({ lessonNumber }: { lessonNumber: number }) {
     return () => {
       vivo = false;
     };
-  }, [repaso]);
+  }, [lessonNumber]);
 
   if (!repaso) return null;
 

@@ -316,7 +316,10 @@
   }
 
   /* Aparecer sin vibrar (el retraso se ajusta con [animation-delay:…]). */
-  .aparece { animation: aparece 1s cubic-bezier(.22, 1, .36, 1) both; }
+  /* `backwards` y no `both`: al terminar NO puede quedar puesto el filtro. Con un
+     `blur(0)` puesto, el iPhone recorta a ratos el resplandor de los botones por el
+     borde de esta caja (video de Valeria, 30-dic-2026). */
+  .aparece { animation: aparece 1s cubic-bezier(.22, 1, .36, 1) backwards; }
   /* Flotar: las piezas suben y bajan unos píxeles, cada una a su ritmo. */
   .flota { animation: flota 8s ease-in-out infinite; }
   .flota.lenta { animation-duration: 10s; animation-delay: -3s; }
@@ -324,6 +327,10 @@
 }
 
 @keyframes aparece { from { opacity: 0; filter: blur(8px); translate: 0 12px; } to { opacity: 1; filter: blur(0); translate: 0 0; } }
+/* Lo que tiene luz alrededor entra sin desenfoque: así no se corta tampoco mientras aparece. */
+.aparece:is(.boton-blanco, .boton-cristal, .btn-primary, .leida, .audio-play, .halo-oro, .halo-azul, .banner),
+.aparece:has(.boton-blanco, .boton-cristal, .btn-primary, .leida, .audio-play, .halo-oro, .halo-azul, .banner) { animation-name: aparece-luz; }
+@keyframes aparece-luz { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
 @keyframes flota { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -7px, 0); } }
 
 /* El acento dorado: un degradado de champaña, liso y fino. */

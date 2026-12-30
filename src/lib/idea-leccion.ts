@@ -14,8 +14,9 @@ import { repasoDe } from "@/lib/repasos";
  *  - SIN TÍTULO: si alguna lección se quedara sin título, no nos inventamos una
  *    frase. Mejor no decir nada que decir algo que no es.
  *
- * Esta misma regla vive también en el recordatorio del servidor
- * (`api/src/functions/recordatorio.js`): si se cambia aquí, cambiarla allá.
+ * Cuándo es repaso lo decide igual el recordatorio del servidor
+ * (`api/src/functions/recordatorio.js`): si se cambia aquí, cambiarlo allá. Lo que
+ * dice sí es distinto: el aviso trae el nombre de la idea que se repasa.
  */
 
 const FRASE_DE_REPASO = /^(el\s+)?repaso\b|abarca las siguientes ideas/i;
