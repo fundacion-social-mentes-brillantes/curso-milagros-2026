@@ -94,19 +94,23 @@ export function Constelacion({ hechas, hoy, className = "" }: { hechas: Set<numb
         p.sx = cx + Math.cos(a) * p.r * R;
         p.sy = cy + yy * R * incl + p.z * R;
       }
+      const claro = !document.documentElement.classList.contains("dark");
       const orden = [...puntos].sort((a, b) => a.prof - b.prof);
       for (const p of orden) {
         if (p.n === hoy || p.n / 365 > aparece * 1.02) continue;
         const tam = 0.65 + p.prof * 0.75;
         ctx.beginPath();
         if (hech.has(p.n)) {
-          ctx.shadowColor = "rgba(255,226,160,0.9)";
-          ctx.shadowBlur = 6 * tam;
-          ctx.fillStyle = `rgba(${246 - p.prof * 6},${222 - p.prof * 4},${166 + p.prof * 20},${0.55 + p.prof * 0.45})`;
+          // En los temas claros, dorado más oscuro: el crema se perdía sobre el fondo.
+          ctx.shadowColor = claro ? "rgba(190,140,50,0.35)" : "rgba(255,226,160,0.9)";
+          ctx.shadowBlur = (claro ? 3 : 6) * tam;
+          ctx.fillStyle = claro
+            ? `rgba(168,118,34,${0.5 + p.prof * 0.45})`
+            : `rgba(${246 - p.prof * 6},${222 - p.prof * 4},${166 + p.prof * 20},${0.55 + p.prof * 0.45})`;
           ctx.arc(p.sx, p.sy, 1.9 * tam, 0, Math.PI * 2);
         } else {
           ctx.shadowBlur = 0;
-          ctx.fillStyle = `rgba(240,236,226,${0.07 + p.prof * 0.08})`;
+          ctx.fillStyle = claro ? `rgba(70,60,50,${0.1 + p.prof * 0.1})` : `rgba(240,236,226,${0.07 + p.prof * 0.08})`;
           ctx.arc(p.sx, p.sy, 1.3 * tam, 0, Math.PI * 2);
         }
         ctx.fill();
@@ -118,7 +122,7 @@ export function Constelacion({ hechas, hoy, className = "" }: { hechas: Set<numb
         if (hech.has(hoy)) {
           ctx.shadowColor = "rgba(255,226,160,0.95)";
           ctx.shadowBlur = 9;
-          ctx.fillStyle = "#f6dfa6";
+          ctx.fillStyle = claro ? "#a87622" : "#f6dfa6";
           ctx.beginPath();
           ctx.arc(p.sx, p.sy, 2.8, 0, Math.PI * 2);
           ctx.fill();
@@ -133,7 +137,7 @@ export function Constelacion({ hechas, hoy, className = "" }: { hechas: Set<numb
           ctx.beginPath();
           ctx.arc(p.sx, p.sy, 28, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = "#fffaf0";
+          ctx.fillStyle = claro ? "#0f7f6c" : "#fffaf0";
           ctx.beginPath();
           ctx.arc(p.sx, p.sy, 3.2, 0, Math.PI * 2);
           ctx.fill();

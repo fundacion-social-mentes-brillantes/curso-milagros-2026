@@ -5,6 +5,7 @@ import "./globals.css";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import { Navbar } from "@/components/layout/Navbar";
 import { BarraInferior } from "@/components/layout/BarraInferior";
+import { BarraEnSuSitio } from "@/components/layout/BarraEnSuSitio";
 import { Footer } from "@/components/layout/Footer";
 import { Arranque, GUION_ARRANQUE } from "@/components/marca/Arranque";
 import { SenseiChat } from "@/components/sensei/SenseiChat";
@@ -147,6 +148,7 @@ export default function RootLayout({
           <AlDiaConElReloj />
           {/* Que la app abra aunque la señal falle justo al abrirla. */}
           <AbrirSinSenal />
+          <BarraEnSuSitio />
         </AuthProvider>
       </body>
     </html>

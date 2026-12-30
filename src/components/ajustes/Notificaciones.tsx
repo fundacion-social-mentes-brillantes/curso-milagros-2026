@@ -35,13 +35,13 @@ const LETREROS: Record<
     punto: "bg-success",
     texto: "text-success",
     titulo: "Activadas",
-    frase: "En este aparato te van a llegar.",
+    frase: "Los recordatorios de tu lección te llegarán aquí.",
   },
   "sin-decidir": {
     punto: "bg-warning",
     texto: "text-warning",
     titulo: "Sin activar",
-    frase: "En este aparato todavía no las has activado.",
+    frase: "Todavía no las has activado: toca Activar para recibir tus recordatorios.",
   },
   "permitido-apagado": {
     punto: "bg-warning",
@@ -227,7 +227,7 @@ export function Notificaciones() {
         setAviso({
           tono: "mal",
           texto:
-            "Diste el permiso, pero este aparato todavía no acaba de darse de alta. Espera unos segundos y toca Encender.",
+            "Diste el permiso, pero todavía falta un momento. Espera unos segundos y toca Encender.",
         });
       }
     } finally {
@@ -286,7 +286,7 @@ export function Notificaciones() {
   const pasos = ayuda(estado.clase);
 
   return (
-    <Seccion icono="🔔" titulo="Notificaciones" descripcion="Se configuran por aparato.">
+    <Seccion icono="🔔" titulo="Notificaciones" descripcion="Actívalas para que te lleguen los recordatorios de cada lección.">
       {/*
         El estado arriba y los botones debajo.
         Antes iba todo en una fila. En el computador se veía bien, pero en un

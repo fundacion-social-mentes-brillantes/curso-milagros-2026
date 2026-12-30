@@ -21,7 +21,12 @@ export const CLAVES = {
   movimiento: "gemb.movimiento",
 } as const;
 
-export type Tema = "esmeralda" | "claro" | "rosa" | "auto";
+/**
+ * Tres temas. Hubo un cuarto, «Automático» (seguía al teléfono); se quitó el
+ * 30-dic-2026 a pedido de Valeria. A quien lo tenía puesto se le deja el que
+ * estaba viendo (ver `leerAjustes`).
+ */
+export type Tema = "esmeralda" | "claro" | "rosa";
 export type Texto = "normal" | "grande" | "enorme";
 export type Movimiento = "normal" | "poco";
 
@@ -56,36 +61,32 @@ export const TEMAS: {
   {
     id: "claro",
     nombre: "Claro",
-    descripcion: "Crema y verde, como un amanecer.",
-    muestra: ["#f0f4ed", "#ffffff", "#166e60"],
+    descripcion: "Crema y verde profundo, como un amanecer.",
+    muestra: ["#f0f4ed", "#ffffff", "#042c24"],
     oscuro: false,
   },
   {
     id: "rosa",
     nombre: "Rosa pastel",
-    descripcion: "Rosado suave que se abre a blanco.",
-    muestra: ["#fdf6f9", "#ffffff", "#b04a7a"],
+    descripcion: "Rosado suave, con la letra oscura para leer bien.",
+    muestra: ["#fcecf3", "#ffffff", "#9e3668"],
     oscuro: false,
-  },
-  {
-    id: "auto",
-    nombre: "Automático",
-    descripcion: "Sigue lo que tenga puesto tu teléfono o computador.",
-    muestra: ["#092622", "#f0f4ed", "#4fc4ae"],
-    oscuro: true,
   },
 ];
 
-const TEMAS_VALIDOS: Tema[] = ["esmeralda", "claro", "rosa", "auto"];
+const TEMAS_VALIDOS: Tema[] = ["esmeralda", "claro", "rosa"];
 const TEXTOS_VALIDOS: Texto[] = ["normal", "grande", "enorme"];
 
-/** "auto" no es un tema de verdad: aquí se traduce al que toca ahora mismo. */
-export function temaEfectivo(tema: Tema): Exclude<Tema, "auto"> {
-  if (tema !== "auto") return tema;
-  const prefiereOscuro =
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-  return prefiereOscuro ? "esmeralda" : "claro";
+/** El que veía quien tenía puesto el antiguo «Automático»; null si no lo tenía. */
+function temaDelAutomatico(): Tema | null {
+  try {
+    if (window.localStorage.getItem(CLAVES.tema) !== "auto") return null;
+    const t: Tema = window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "esmeralda" : "claro";
+    window.localStorage.setItem(CLAVES.tema, t);
+    return t;
+  } catch {
+    return null;
+  }
 }
 
 function leerClave<T extends string>(clave: string, validos: T[], respaldo: T): T {
@@ -102,7 +103,7 @@ function leerClave<T extends string>(clave: string, validos: T[], respaldo: T): 
 export function leerAjustes(): Ajustes {
   if (typeof window === "undefined") return POR_DEFECTO;
   return {
-    tema: leerClave(CLAVES.tema, TEMAS_VALIDOS, POR_DEFECTO.tema),
+    tema: temaDelAutomatico() ?? leerClave(CLAVES.tema, TEMAS_VALIDOS, POR_DEFECTO.tema),
     texto: leerClave(CLAVES.texto, TEXTOS_VALIDOS, POR_DEFECTO.texto),
     movimiento: leerClave<Movimiento>(
       CLAVES.movimiento,
@@ -116,12 +117,11 @@ export function leerAjustes(): Ajustes {
 export function aplicar(a: Ajustes): void {
   if (typeof document === "undefined") return;
   const html = document.documentElement;
-  const efectivo = temaEfectivo(a.tema);
 
-  html.setAttribute("data-tema", efectivo);
+  html.setAttribute("data-tema", a.tema);
   // La clase `dark` la siguen necesitando las pocas utilidades `dark:` que
   // quedan (el logo tiene versión clara y oscura).
-  html.classList.toggle("dark", efectivo === "esmeralda");
+  html.classList.toggle("dark", a.tema === "esmeralda");
   html.setAttribute("data-texto", a.texto);
   html.setAttribute("data-movimiento", a.movimiento);
 
@@ -181,16 +181,6 @@ export function useAjustes() {
     aplicar(a);
     setListo(true);
   }, []);
-
-  // Con el tema en "automático", seguir al aparato cuando cambie de humor
-  // (muchos teléfonos pasan solos a oscuro al anochecer).
-  useEffect(() => {
-    if (ajustes.tema !== "auto") return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const alCambiar = () => aplicar(ajustes);
-    mq.addEventListener("change", alCambiar);
-    return () => mq.removeEventListener("change", alCambiar);
-  }, [ajustes]);
 
   const cambiar = useCallback(<K extends keyof Ajustes>(campo: K, valor: Ajustes[K]) => {
     setAjustes((previos) => {

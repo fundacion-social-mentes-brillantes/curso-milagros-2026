@@ -39,7 +39,8 @@ export function Arranque() {
 
   if (!vivo) return null;
   return (
-    <div className="arranque" aria-hidden>
+    // Siempre con los colores originales, sea cual sea el tema (ver globals.css).
+    <div className="arranque" data-tema="esmeralda" aria-hidden>
       <div className="flex flex-col items-center">
         <Libro dibujar className="w-[7.5rem] [transform:perspective(900px)_rotateX(9deg)] md:w-[8.5rem]" />
         <span className="pulso" />

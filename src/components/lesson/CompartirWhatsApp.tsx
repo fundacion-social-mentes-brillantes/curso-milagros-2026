@@ -53,7 +53,7 @@ export function CompartirWhatsApp({
       {!abierto ? (
         <button
           onClick={() => setAbierto(true)}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#25D366]/50 bg-[#25D366]/10 px-5 py-3 text-sm font-bold text-[#25D366] transition hover:bg-[#25D366]/20 active:scale-[0.98]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#25D366]/50 bg-[#25D366]/10 px-5 py-3 text-sm font-bold text-[#0d7a3a] transition dark:text-[#25D366] hover:bg-[#25D366]/20 active:scale-[0.98]"
         >
           <IconoWhatsApp />
           Contarle al grupo

@@ -609,7 +609,7 @@ function FilePlayer({
         <button
           onClick={alternar}
           aria-label={sonando ? "Pausar" : "Escuchar la lección"}
-          className="grid h-14 w-14 flex-none place-items-center rounded-full bg-[#f3eee2] shadow-[0_12px_30px_-12px_rgb(243_238_226_/_0.5)] transition hover:bg-white active:scale-95"
+          className="audio-play grid h-14 w-14 flex-none place-items-center rounded-full bg-[#f3eee2] shadow-[0_12px_30px_-12px_rgb(243_238_226_/_0.5)] transition hover:bg-white active:scale-95"
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5 fill-[#102a24]" aria-hidden>
             {sonando ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5.5v13l10.5-6.5L8 5.5Z" />}
@@ -675,13 +675,13 @@ function FilePlayer({
           {/* Mientras suena, el avance se desliza entre una actualización y la otra
               (llegan 4 por segundo); mientras se arrastra va pegado al dedo, sin demora. */}
           <span
-            className={`absolute left-0 top-1/2 -translate-y-1/2 rounded-full bg-gradient-to-r from-[#c49a52] to-[#fbefcd] ${
+            className={`absolute left-0 top-1/2 -translate-y-1/2 rounded-full bg-gradient-to-r from-[#8f6420] to-[#c0923d] dark:from-[#c49a52] dark:to-[#fbefcd] ${
               arrastrando ? "h-2" : "h-1.5 transition-[width] duration-200 ease-out"
             }`}
             style={{ width: `${pct}%` }}
           />
           <span
-            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_10px_rgb(255_255_255_/_0.6)] ${
+            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 audio-punto rounded-full bg-white shadow-[0_0_10px_rgb(255_255_255_/_0.6)] ${
               arrastrando ? "h-6 w-6 transition-[width,height]" : "h-4 w-4 transition-[left,width,height] duration-200 ease-out"
             }`}
             style={{ left: `${pct}%` }}

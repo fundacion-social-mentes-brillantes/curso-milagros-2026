@@ -21,7 +21,7 @@ export function Apariencia({
     <Seccion
       icono="🎨"
       titulo="Apariencia"
-      descripcion="Se guarda en este aparato y se aplica al instante."
+      descripcion="Escoge los colores que más te gusten. Cambian al instante."
     >
       <p className="mb-3 text-sm font-semibold text-fg">Tema</p>
       <div

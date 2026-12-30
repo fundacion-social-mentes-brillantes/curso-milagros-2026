@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { getClientAuth } from "@/lib/firebase";
@@ -17,6 +17,16 @@ interface Msg {
   role: "user" | "assistant";
   content: string;
 }
+
+/**
+ * Las dos maneras de responder, siempre a la vista para escoger (Valeria,
+ * 30-dic-2026). Antes había un solo botón que cambiaba de nombre al tocarlo y
+ * no se entendía que hubiera otra opción.
+ */
+const MODOS = [
+  { pensar: false, icono: "⚡", nombre: "Respuesta rápida", ayuda: "Lumi te contesta enseguida." },
+  { pensar: true, icono: "🧠", nombre: "Respuesta a fondo", ayuda: "Lumi se toma unos segundos más para pensarlo mejor." },
+] as const;
 
 /** Resalta **negritas** sin permitir HTML (seguro). */
 function Formatted({ text }: { text: string }) {
@@ -77,6 +87,32 @@ export function SenseiChat() {
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
+
+  /*
+   * LA CAJA CRECE CON LO QUE SE ESCRIBE, para verlo completo y corregir antes de
+   * enviar (Valeria, 30-dic-2026: «lo que se escribe se va perdiendo»). Antes se
+   * quedaba de un renglón. El tope está en la clase `max-h-…`: si la pregunta es
+   * larguísima, de ahí en adelante se desliza por dentro.
+   */
+  useLayoutEffect(() => {
+    const caja = inputRef.current;
+    if (!caja) return;
+    caja.style.height = "auto";
+    const borde = caja.offsetHeight - caja.clientHeight;
+    caja.style.height = `${caja.scrollHeight + borde}px`;
+    // Escribiendo al final, que se vea siempre el último renglón.
+    if (caja.selectionEnd === caja.value.length) caja.scrollTop = caja.scrollHeight;
+  }, [input, open]);
+
+  /**
+   * Primero se suelta el teclado y después se quita el chat. Si se quita la caja
+   * con el teclado abierto, el iPhone a veces se queda creyendo que la pantalla
+   * es más corta y la barra de abajo aparece en la mitad (ver BarraEnSuSitio).
+   */
+  function cerrar() {
+    inputRef.current?.blur();
+    setOpen(false);
+  }
 
   // Memoria local: Lumi recuerda tu conversación en ESTE dispositivo (privada, sin servidor).
   useEffect(() => {
@@ -212,7 +248,7 @@ export function SenseiChat() {
         <button
           onClick={() => setOpen(true)}
           aria-label={`Hablar con ${SENSEI_NAME}, tu guía del Curso`}
-          className="group fixed bottom-[6.4rem] right-4 z-50 flex items-center gap-2 rounded-full bg-gradient-to-br from-primary to-gold p-px shadow-glow transition active:scale-95 md:bottom-6 md:right-6"
+          className="group fixed bottom-[calc(6.4rem-var(--corrido,0px))] right-4 z-50 flex items-center gap-2 rounded-full bg-gradient-to-br from-primary to-gold p-px shadow-glow transition active:scale-95 md:bottom-6 md:right-6"
         >
           <span className="flex items-center gap-2 rounded-full bg-surface/95 px-3 py-2 backdrop-blur">
             <span className="grid h-9 w-9 animate-breathe place-items-center rounded-full bg-gradient-to-br from-primary to-gold text-lg shadow-glow">
@@ -228,9 +264,13 @@ export function SenseiChat() {
       {/* Panel de chat */}
       {open && (
         <div className="fixed inset-x-3 bottom-3 z-50 animate-fade-up sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[384px]">
-          <div className="card flex h-[72vh] max-h-[600px] flex-col overflow-hidden sm:h-[560px]">
+          {/* Fondo sólido: el vidrio de las tarjetas dejaba ver la página detrás de lo que se lee. */}
+          <div
+            className="card flex h-[72vh] max-h-[600px] flex-col overflow-hidden sm:h-[560px]"
+            style={{ background: "rgb(var(--surface))" }}
+          >
             {/* Cabecera */}
-            <div className="bg-gradient-to-r from-primary to-primary-soft text-primary-fg">
+            <div className="lumi-cabeza bg-gradient-to-r from-primary to-primary-soft text-primary-fg">
               <div className="h-1 w-full bg-gradient-to-r from-gold via-gold-soft to-aqua" />
               <div className="flex items-center gap-3 px-4 py-3">
                 <span className="grid h-10 w-10 animate-breathe place-items-center rounded-full bg-white/15 text-xl">
@@ -265,7 +305,7 @@ export function SenseiChat() {
                   </button>
                 )}
                 <button
-                  onClick={() => setOpen(false)}
+                  onClick={cerrar}
                   aria-label="Cerrar"
                   className="grid h-8 w-8 place-items-center rounded-full text-primary-fg/90 transition hover:bg-white/15"
                 >
@@ -361,7 +401,7 @@ export function SenseiChat() {
                     }
                   }}
                   placeholder={`Escríbele a ${SENSEI_NAME}…`}
-                  className="max-h-28 flex-1 resize-none rounded-xl border border-border bg-bg/50 px-3 py-2 text-sm text-fg placeholder:text-muted/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  className="scrollbar-soft max-h-[11.5rem] min-w-0 flex-1 resize-none overflow-y-auto rounded-xl border border-border bg-bg/50 px-3 py-2 text-sm text-fg placeholder:text-muted/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
                 />
                 <button
                   onClick={() => void send(input)}
@@ -383,31 +423,34 @@ export function SenseiChat() {
                   </svg>
                 </button>
               </div>
-              {/* Cada quien elige: respuesta rápida o que Lumi piense a fondo. */}
-              <div className="mt-2 flex items-center justify-center">
-                <button
-                  onClick={() => setPensar((v) => !v)}
-                  disabled={busy}
-                  aria-pressed={pensar}
-                  title={
-                    pensar
-                      ? "Lumi razona antes de responder: más profundo, pero tarda un poco más."
-                      : "Respuestas rápidas (lo normal). Actívalo para preguntas difíciles."
-                  }
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition disabled:opacity-50",
-                    pensar
-                      ? "border-gold/40 bg-gold/15 text-gold"
-                      : "border-border bg-bg/40 text-muted hover:text-fg",
-                  )}
-                >
-                  {pensar ? "🧠 Pensando a fondo" : "⚡ Respuesta rápida"}
-                </button>
+              {/* Cada quien elige cómo quiere la respuesta: las dos, a la vista. */}
+              <div role="radiogroup" aria-label="Cómo quieres que responda Lumi" className="mt-2.5 grid grid-cols-2 gap-1.5">
+                {MODOS.map((m) => {
+                  const activo = pensar === m.pensar;
+                  return (
+                    <button
+                      key={m.nombre}
+                      type="button"
+                      role="radio"
+                      aria-checked={activo}
+                      onClick={() => setPensar(m.pensar)}
+                      disabled={busy}
+                      className={cn(
+                        "inline-flex min-h-[2.5rem] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-[0.75rem] font-semibold transition active:scale-[0.98] disabled:opacity-60",
+                        activo
+                          ? "border-gold/60 bg-gold/15 text-gold"
+                          : "border-border bg-bg/40 text-muted hover:text-fg",
+                      )}
+                    >
+                      <span aria-hidden>{m.icono}</span>
+                      {m.nombre}
+                    </button>
+                  );
+                })}
               </div>
-              <p className="mt-1.5 text-center text-[10px] text-muted">
-                {pensar
-                  ? "Lumi se toma unos segundos más para pensarlo mejor."
-                  : "Lumi es una guía con IA; puede equivocarse. El texto original del Curso es siempre la fuente."}
+              <p className="mt-2 text-center text-[0.68rem] leading-snug text-muted">
+                {MODOS.find((m) => m.pensar === pensar)?.ayuda} Es una guía con IA y puede equivocarse: la fuente es
+                siempre el texto original del Curso.
               </p>
             </div>
           </div>

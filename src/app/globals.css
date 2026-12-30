@@ -54,53 +54,56 @@
   --bg: 240 244 237;
   --surface: 255 255 255;
   --surface-2: 230 240 233;
-  --fg: 18 46 42;
-  --muted: 82 105 97;
-  --border: 211 228 217;
+  --fg: 14 40 36;
+  --muted: 66 88 81;
+  --border: 200 220 208;
 
-  --primary: 22 110 96;
-  --primary-soft: 38 140 122;
-  --primary-deep: 12 64 58;
+  /* El verde es el del tema oscuro, profundo y casi negro (Valeria, 30-dic-2026:
+     el verde medio que había en el blanco no le gustó). */
+  --primary: 4 44 36;
+  --primary-soft: 10 74 60;
+  --primary-deep: 2 24 19;
   --primary-fg: 255 255 255;
 
-  --gold: 161 122 40;
+  --gold: 134 95 20;
   --gold-soft: 234 206 138;
 
-  --aqua: 33 138 122;
+  --aqua: 8 92 76;
   --aqua-soft: 178 224 214;
 
-  --success: 30 126 92;
-  --warning: 150 108 30;
+  --success: 22 110 80;
+  --warning: 138 94 18;
 
   --textura: 0.14;
   --barra: #f0f4ed;
 }
 
-/* --- Rosa pastel: rosado suave que se abre a blanco. --- */
+/* --- Rosa pastel: rosado de verdad, con la letra vino oscuro para que se lea
+   (Valeria, 30-dic-2026: «que se pueda leer, pero que no deje de ser bonito»). --- */
 [data-tema="rosa"] {
-  --bg: 253 246 249;
-  --surface: 255 255 255;
-  --surface-2: 250 236 242;
-  --fg: 58 30 44;
-  --muted: 118 86 102;
-  --border: 240 216 228;
+  --bg: 252 236 243;
+  --surface: 255 252 253;
+  --surface-2: 249 226 236;
+  --fg: 56 20 38;
+  --muted: 108 68 88;
+  --border: 238 203 219;
 
-  --primary: 176 74 122;
-  --primary-soft: 200 106 150;
-  --primary-deep: 108 40 74;
+  --primary: 158 54 104;
+  --primary-soft: 184 82 130;
+  --primary-deep: 100 30 66;
   --primary-fg: 255 255 255;
 
-  --gold: 168 118 76;
+  --gold: 142 86 40;
   --gold-soft: 240 214 190;
 
-  --aqua: 126 100 168;
+  --aqua: 112 84 156;
   --aqua-soft: 222 212 240;
 
-  --success: 44 132 98;
-  --warning: 158 112 44;
+  --success: 28 112 80;
+  --warning: 146 92 24;
 
   --textura: 0.12;
-  --barra: #fdf6f9;
+  --barra: #fcecf3;
 }
 
 /* ============================================================
@@ -240,6 +243,7 @@
   .btn-gold {
     @apply btn bg-gold text-[rgb(12_64_58)] hover:brightness-105;
   }
+  [data-tema="claro"] .btn-gold, [data-tema="rosa"] .btn-gold { background: rgb(var(--gold-soft)); }
   .input {
     @apply w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm text-fg placeholder:text-muted/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30;
   }
@@ -404,6 +408,21 @@
 .boton-blanco:disabled { opacity: 0.6; }
 [data-tema="claro"] .boton-blanco, [data-tema="rosa"] .boton-blanco,
 [data-tema="claro"] .boton-cristal, [data-tema="rosa"] .boton-cristal { color: rgb(var(--primary-fg)); background: rgb(var(--primary)); box-shadow: none; }
+/* Los botones y piezas verdes del claro, con la misma luz de la tarjeta. */
+[data-tema="claro"] .boton-blanco, [data-tema="claro"] .boton-cristal, [data-tema="claro"] .leida:not(.dorada):not(.hecha), [data-tema="claro"] .audio-play {
+  color: #f6f1e4;
+  background:
+    radial-gradient(95% 170% at 88% -40%, rgb(40 196 158 / 0.85), rgb(18 140 110 / 0.4) 45%, transparent 72%),
+    radial-gradient(80% 130% at 6% 135%, rgb(24 168 134 / 0.6), transparent 70%),
+    linear-gradient(180deg, #05362b, #021a14);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 16px 32px -16px rgb(12 120 94 / 0.75), 0 0 34px -12px rgb(18 158 124 / 0.5);
+}
+/* La cabeza de Lumi, con la misma luz. */
+[data-tema="claro"] .lumi-cabeza {
+  background-image:
+    radial-gradient(70% 190% at 92% -50%, rgb(40 196 158 / 0.75), rgb(18 140 110 / 0.35) 45%, transparent 75%),
+    linear-gradient(90deg, #04271f, #053a2e);
+}
 
 /* El botón secundario: oscuro con su borde. */
 [data-tema="esmeralda"] .btn-ghost,
@@ -413,6 +432,11 @@
   background: rgb(255 255 255 / 0.04);
 }
 [data-tema="esmeralda"] .btn-ghost:hover, .boton-oscuro:hover { background: rgb(255 255 255 / 0.08); }
+/* El reproductor del audio en los claros: el botón crema y el puntico blanco se perdían. */
+[data-tema="rosa"] .audio-play { background: rgb(var(--primary)); box-shadow: 0 12px 24px -12px rgb(var(--primary-deep) / 0.7); }
+[data-tema="claro"] .audio-play svg, [data-tema="rosa"] .audio-play svg { fill: #ffffff; }
+[data-tema="claro"] .audio-punto, [data-tema="rosa"] .audio-punto { box-shadow: 0 0 0 2px #a8772a, 0 3px 8px rgb(0 0 0 / 0.25); }
+[data-tema="claro"] .boton-oscuro, [data-tema="rosa"] .boton-oscuro { border-color: rgb(var(--fg) / 0.22); background: rgb(var(--fg) / 0.05); }
 .boton-oscuro {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
   min-height: 3.25rem; padding: 0.8rem 1.4rem; border-radius: 999px; font-weight: 600; font-size: 0.95rem;
@@ -432,7 +456,37 @@
     linear-gradient(135deg, #0d6b55 0%, #0a4a3c 42%, #062a23 100%);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 40px 80px -40px rgb(0 0 0 / 0.95);
 }
-[data-tema="claro"] .banner, [data-tema="rosa"] .banner { background: rgb(var(--primary)); color: rgb(var(--primary-fg)); }
+/* En los temas claros, la tarjeta sigue siendo OSCURA por dentro, con la letra
+   perla y el dorado del tema de siempre (Valeria, 30-dic-2026: «que se vea como
+   del color oscuro, con perla»). Antes quedaba letra oscura sobre verde y no se
+   leía. Aquí se ponen los colores del oscuro solo dentro de la tarjeta. */
+[data-tema="claro"] .banner, [data-tema="rosa"] .banner {
+  --fg: 244 240 230;
+  --muted: 206 214 206;
+  --gold: 240 212 150;
+  --gold-soft: 247 239 207;
+  color: rgb(var(--fg));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 26px 50px -30px rgb(var(--primary-deep) / 0.75);
+}
+/* En el claro, la noche del tema oscuro: casi negra, con la luz esmeralda asomando arriba. */
+[data-tema="claro"] .banner {
+  background:
+    radial-gradient(105% 62% at 96% -8%, rgb(40 196 158 / 0.72), rgb(16 128 100 / 0.42) 38%, rgb(11 92 72 / 0.16) 62%, transparent 82%),
+    radial-gradient(70% 40% at 4% 34%, rgb(18 158 124 / 0.26), transparent 72%),
+    radial-gradient(110% 52% at 12% 110%, rgb(24 168 134 / 0.6), rgb(11 92 72 / 0.32) 46%, transparent 78%),
+    linear-gradient(180deg, #03241d 0%, #02150f 55%, #010d0a 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 26px 54px -26px rgb(12 110 86 / 0.7), 0 0 60px -22px rgb(18 158 124 / 0.55);
+}
+[data-tema="rosa"] .banner {
+  --muted: 240 214 226;
+  background:
+    radial-gradient(80% 110% at 100% 0%, rgb(236 140 184 / 0.45), transparent 55%),
+    radial-gradient(70% 90% at 0% 100%, rgb(240 212 150 / 0.16), transparent 60%),
+    linear-gradient(135deg, #93315f 0%, #6f2147 45%, #4a1330 100%);
+}
+[data-tema="claro"] .banner .boton-blanco, [data-tema="rosa"] .banner .boton-blanco { color: #0a1714; background: #f3eee2; }
+[data-tema="rosa"] .banner .boton-blanco { color: #3a1226; background: #fdf1f5; }
+[data-tema="claro"] .banner .boton-blanco:hover, [data-tema="rosa"] .banner .boton-blanco:hover { background: #ffffff; }
 
 /* El estado de la lección: pendiente (punto dorado) o encendida (oro pleno). */
 .estado { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.95rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
@@ -454,20 +508,23 @@
 /* El nombre del curso es una imagen fija: en los temas claros se oscurece. */
 .nombre-curso { display: block; user-select: none; }
 [data-tema="esmeralda"] .nombre-curso { filter: drop-shadow(0 0 0.8rem rgb(255 236 190 / 0.3)) drop-shadow(0 2px 3px rgb(0 0 0 / 0.45)); }
-[data-tema="claro"] .nombre-curso,
-[data-tema="rosa"] .nombre-curso { filter: brightness(0.25) sepia(0.6) hue-rotate(110deg) saturate(2.4); }
+[data-tema="claro"] .nombre-curso { filter: brightness(0.25) sepia(0.6) hue-rotate(110deg) saturate(2.4); }
+[data-tema="rosa"] .nombre-curso { filter: brightness(0.3) sepia(0.7) hue-rotate(285deg) saturate(3); }
 
 /* El pie: el nombre gigante, como «SUPERCONSCIOUS», encendido desde abajo. */
 .pie-marca { position: relative; isolation: isolate; }
+/* El nombre gigante va en dorado en los tres temas. */
 .pie-marca::before { content: ""; position: absolute; left: 10%; right: 10%; bottom: -30%; height: 120%; z-index: -1; border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(40 190 165 / 0.38), rgb(11 92 72 / 0.22) 55%, transparent); filter: blur(20px); }
+  background: radial-gradient(closest-side, rgb(236 205 140 / 0.2), rgb(11 92 72 / 0.26) 55%, transparent); filter: blur(20px); }
 .pie-marca .molde {
   display: block; aspect-ratio: 2000 / 159;
   -webkit-mask: url("/images/marca/un-curso-de-milagros-linea.png") center / contain no-repeat;
   mask: url("/images/marca/un-curso-de-milagros-linea.png") center / contain no-repeat;
-  background: linear-gradient(180deg, #f7f1e1 20%, #cfe9df 55%, rgb(40 190 165) 100%);
+  /* Dorado (Valeria, 30-dic-2026; antes iba de blanco a verde). */
+  background: linear-gradient(90deg, #b0833c 0%, #d9b871 24%, #f2dca4 50%, #d9b871 76%, #b0833c 100%);
 }
-[data-tema="claro"] .pie-marca .molde, [data-tema="rosa"] .pie-marca .molde { background: rgb(var(--primary)); }
+[data-tema="claro"] .pie-marca::before, [data-tema="rosa"] .pie-marca::before { opacity: 0.5; }
+[data-tema="claro"] .pie-marca .molde, [data-tema="rosa"] .pie-marca .molde { background: linear-gradient(90deg, #7d5716 0%, #a87a2a 28%, #c0923d 50%, #a87a2a 72%, #7d5716 100%); }
 
 /* ---------- El libro del logo (calcado) ---------- */
 .libro-svg .pagina { opacity: 0.95; }
@@ -491,6 +548,13 @@
 
 /* ---------- Arranque: la luz dibuja el libro, pulsa y aparece el nombre ---------- */
 html:not(.ver-arranque) .arranque { display: none; }
+/* El arranque sale SIEMPRE con los colores originales, aunque la persona use el
+   tema claro o el rosado (Valeria, 30-dic-2026: «el logo se pone todo extraño»).
+   El elemento lleva data-tema="esmeralda" (Arranque.tsx) para los colores; esto
+   deshace lo que los temas claros le hacen al libro y al nombre. */
+[data-tema] .arranque .libro-svg .filo-halo,
+[data-tema] .arranque .libro-svg .filo-nucleo { display: inline; }
+[data-tema] .arranque .nombre-curso { filter: drop-shadow(0 0 0.8rem rgb(255 236 190 / 0.3)); }
 .arranque {
   position: fixed;
   inset: 0;
@@ -518,13 +582,14 @@ html:not(.ver-arranque) .arranque { display: none; }
 @keyframes arranque-se-va { to { opacity: 0; filter: blur(12px); transform: scale(0.97); visibility: hidden; } }
 
 /* ---------- Barra de abajo (celular): una pastilla oscura y plana ---------- */
-.barra-inferior { position: fixed; z-index: 45; left: 0.9rem; right: 0.9rem; bottom: calc(0.8rem + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4, 1fr); padding: 0.35rem; border-radius: 1.6rem;
+.barra-inferior { position: fixed; z-index: 45; left: 0.9rem; right: 0.9rem; bottom: calc(0.8rem + env(safe-area-inset-bottom) - var(--corrido, 0px)); display: grid; grid-template-columns: repeat(4, 1fr); padding: 0.35rem; border-radius: 1.6rem;
   border: 1px solid rgb(var(--fg) / 0.08); background: rgb(4 13 11 / 0.82); box-shadow: 0 24px 50px -20px #000;
   -webkit-backdrop-filter: blur(22px) saturate(1.3); backdrop-filter: blur(22px) saturate(1.3); }
-[data-tema="claro"] .barra-inferior, [data-tema="rosa"] .barra-inferior { background: rgb(var(--surface) / 0.92); }
+[data-tema="claro"] .barra-inferior, [data-tema="rosa"] .barra-inferior { background: rgb(var(--surface) / 0.94); border-color: rgb(var(--border)); box-shadow: 0 14px 34px -16px rgb(var(--primary-deep) / 0.45); }
 .barra-inferior a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.28rem; padding: 0.55rem 0.2rem 0.5rem; border-radius: 1.25rem; font-size: 0.68rem; font-weight: 600; color: rgb(var(--fg) / 0.45); transition: color 0.2s, background 0.2s; }
 .barra-inferior svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.barra-inferior a[aria-current="page"] { color: rgb(var(--fg)); background: rgb(var(--fg) / 0.08); }
+[data-tema="claro"] .barra-inferior a, [data-tema="rosa"] .barra-inferior a { color: rgb(var(--fg) / 0.68); }
+.barra-inferior a[aria-current="page"], [data-tema] .barra-inferior a[aria-current="page"] { color: rgb(var(--fg)); background: rgb(var(--fg) / 0.08); }
 @media (min-width: 768px) { .barra-inferior { display: none; } }
 
 /* ---------- Resplandores: video dorado, Facebook azul ---------- */
@@ -539,6 +604,10 @@ html:not(.ver-arranque) .arranque { display: none; }
   50% { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 0 0 1px rgb(140 190 255 / 0.7), 0 0 30px 3px rgb(24 119 242 / 0.5), 0 0 90px -4px rgb(24 119 242 / 0.4), 0 30px 60px -30px #000; }
 }
 
+/* En los temas claros la sombra negra de los halos se veía sucia: se suaviza. */
+[data-tema="claro"] .halo-oro, [data-tema="rosa"] .halo-oro { animation: none; box-shadow: 0 0 0 1px rgb(214 178 104 / 0.7), 0 0 26px 0 rgb(214 178 104 / 0.35), 0 24px 44px -30px rgb(var(--primary-deep) / 0.6); }
+[data-tema="claro"] .halo-azul, [data-tema="rosa"] .halo-azul { animation: none; box-shadow: 0 0 0 1px rgb(24 119 242 / 0.4), 0 0 26px 0 rgb(24 119 242 / 0.22), 0 24px 44px -30px rgb(24 119 242 / 0.5); }
+
 /* ---------- Marcar como lección leída: de vidrio a oro, una sola vez (≈ 800 ms) ---------- */
 @property --giro { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 .leida {
@@ -547,7 +616,7 @@ html:not(.ver-arranque) .arranque { display: none; }
   background: rgb(255 255 255 / 0.045);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 18px 40px -20px #000;
 }
-[data-tema="claro"] .leida, [data-tema="rosa"] .leida { color: rgb(var(--primary-fg)); background: rgb(var(--primary)); }
+[data-tema="claro"] .leida, [data-tema="rosa"] .leida { color: rgb(var(--primary-fg)); background: rgb(var(--primary)); box-shadow: 0 16px 30px -18px rgb(var(--primary-deep) / 0.7); }
 .leida .check { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .leida .check path { stroke-dasharray: 24; stroke-dashoffset: 0; }
 .leida .recorre {
@@ -591,6 +660,7 @@ html:not(.ver-arranque) .arranque { display: none; }
   animation: barra-luz-brillo 3.5s ease-in-out infinite;
   transition: transform 0.15s ease, filter 0.15s ease;
 }
+[data-tema="claro"] .barra-luz, [data-tema="rosa"] .barra-luz { color: rgb(var(--primary-deep)); }
 .barra-luz:hover { filter: brightness(1.15); }
 .barra-luz:active { transform: scale(0.98); }
 @keyframes barra-luz-brillo { 0%, 100% { background-position: 0% 0; } 50% { background-position: 100% 0; } }
@@ -624,17 +694,22 @@ html:not(.ver-arranque) .arranque { display: none; }
   }
 }
 
-/* ---------- Cargador: la estela de luz recorre el infinito ---------- */
-.infinito-carga .pista { fill: none; stroke: rgb(var(--gold) / 0.12); stroke-width: 1.3; }
-.infinito-carga .estela { fill: none; stroke-linecap: round; animation: estela-recorre 2.6s linear infinite, estela-tono 7.8s ease-in-out infinite; }
-.infinito-carga .ancha { stroke-width: 7; stroke-dasharray: 26 74; filter: blur(5px); opacity: 0.5; }
-.infinito-carga .media { stroke-width: 2.6; stroke-dasharray: 20 80; stroke-dashoffset: -6; filter: blur(1px); animation-name: estela-recorre-m, estela-tono; }
-.infinito-carga .punta { stroke-width: 1.6; stroke: #fffaf0; stroke-dasharray: 5 95; stroke-dashoffset: -21; animation: estela-recorre-p 2.6s linear infinite; }
-[data-tema="claro"] .infinito-carga .punta, [data-tema="rosa"] .infinito-carga .punta { stroke: rgb(var(--primary)); }
-@keyframes estela-recorre { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
-@keyframes estela-recorre-m { from { stroke-dashoffset: -6; } to { stroke-dashoffset: -106; } }
-@keyframes estela-recorre-p { from { stroke-dashoffset: -21; } to { stroke-dashoffset: -121; } }
-@keyframes estela-tono { 0%, 100% { stroke: rgb(236 210 150); } 50% { stroke: rgb(60 200 170); } }
+/* ---------- Cargador: una luz difuminada recorre el infinito ----------
+   Valeria, 30-dic-2026: «que se vea como un difuminado, un degradé; cada extremo
+   súper sombreado… manteniendo el tono dorado». Antes eran tres trazos con el
+   borde marcado. Ahora son muchos trazos finitos del mismo dorado, unos dentro
+   de otros (Spinner.tsx): donde se juntan todos, brilla; hacia las dos puntas van
+   quedando menos y la luz se deshace sola. Encima, un desenfoque suave. */
+.infinito-carga .pista { fill: none; stroke: rgb(var(--gold) / 0.1); stroke-width: 1.1; }
+.infinito-carga .capa { fill: none; stroke-linecap: butt; stroke: #f2cb7e; animation: infinito-recorre 3.4s linear infinite; }
+.infinito-carga .capa.nucleo { stroke: #fff0c9; }
+/* El desenfoque va en cada <svg> entero: en una pieza de adentro Safari lo ignora. */
+.infinito-carga .brillo { filter: blur(1.6px); }
+.infinito-carga .resplandor-inf { filter: blur(7px); opacity: 0.8; }
+[data-tema="claro"] .infinito-carga .capa, [data-tema="rosa"] .infinito-carga .capa { stroke: #b07f2a; }
+[data-tema="claro"] .infinito-carga .capa.nucleo, [data-tema="rosa"] .infinito-carga .capa.nucleo { stroke: #c9973f; }
+/* Cada trazo arranca en su sitio (--d, en Spinner.tsx) y todos avanzan igual. */
+@keyframes infinito-recorre { from { stroke-dashoffset: var(--d); } to { stroke-dashoffset: calc(var(--d) - 100px); } }
 
 
 /* El número de cada párrafo del texto original: Glacial en negrita, dorado. */
@@ -647,8 +722,11 @@ html:not(.ver-arranque) .arranque { display: none; }
    aqua y un toque de oro. Sin desenfoque (el degradado ya es suave): así el
    teléfono solo las desplaza, que es barato.
    ============================================================ */
-.luces { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-[data-tema="claro"] .luces, [data-tema="rosa"] .luces { display: none; }
+.luces { position: fixed; inset: 0 0 calc(var(--corrido, 0px) * -1); z-index: -1; overflow: hidden; pointer-events: none; }
+[data-tema="rosa"] .luces { display: none; }
+/* En el claro también se pasean, en verde suave sobre el crema (Valeria, 30-dic-2026:
+   «un poquitico más de esas luminancias verdes»). */
+[data-tema="claro"] .luces { opacity: 0.5; }
 .luces i { position: absolute; display: block; border-radius: 50%; will-change: transform; }
 /* Arriba: una franja esmeralda que va y viene de izquierda a derecha, con su núcleo aqua. */
 .luces .l1 { width: 95vmax; height: 42vmax; left: -40vmax; top: -27vmax;
@@ -702,6 +780,20 @@ html:not(.ver-arranque) .arranque { display: none; }
 }
 /* El dorado de las imágenes: oro a los lados y casi blanco en el centro. */
 .oro-brillo { color: rgb(var(--gold)); }
+/* En los temas claros, el mismo brillo en un dorado más oscuro, que se lee sobre crema y rosado. */
+[data-tema="claro"] .oro-brillo, [data-tema="rosa"] .oro-brillo {
+  color: transparent;
+  background-image: linear-gradient(90deg, #83590f 0%, #a87722 28%, #bd8c34 50%, #a87722 72%, #83590f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+/* Dentro de la tarjeta oscura de los temas claros, el dorado claro de siempre. */
+[data-tema="claro"] .banner .oro-brillo, [data-tema="rosa"] .banner .oro-brillo {
+  color: transparent;
+  background-image: linear-gradient(90deg, #d8b573 0%, #ecd6a4 26%, #fbf3dd 48%, #ecd6a4 72%, #d8b573 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
 [data-tema="esmeralda"] .oro-brillo {
   color: transparent;
   background-image: linear-gradient(90deg, #b28945 0%, #dcc08a 26%, #f6ecd8 46%, #fffdf7 52%, #efdcb4 68%, #c79d55 100%);

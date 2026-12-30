@@ -41,7 +41,7 @@ export function Fila({
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-[13rem]">
         <p className="text-sm font-semibold text-fg">{titulo}</p>
         {ayuda && <p className="mt-0.5 text-xs text-muted">{ayuda}</p>}
       </div>

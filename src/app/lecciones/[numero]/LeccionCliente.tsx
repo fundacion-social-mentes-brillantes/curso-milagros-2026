@@ -49,7 +49,7 @@ import type { Lesson, Progress } from "@/types";
 function FacebookReminder() {
   return (
     <div className="vidrio halo-azul rounded-[1.8rem] px-5 py-7 text-center sm:px-8">
-      <p className="etiqueta !text-[rgb(170_205_255)]">Parte de tu práctica de hoy</p>
+      <p className="etiqueta !text-[#1862c6] dark:!text-[rgb(170_205_255)]">Parte de tu práctica de hoy</p>
       <p className="frase-luz mx-auto mt-4 max-w-[24rem] text-[1.2rem] font-semibold leading-snug">
         “Tu comentario en la meditación diaria de Facebook puede ser una luz que ayude a otra persona a
         comprender su propio proceso y a despertar una nueva conciencia.”
